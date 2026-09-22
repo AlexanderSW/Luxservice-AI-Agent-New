@@ -1,0 +1,579 @@
+{
+  "version": 1,
+  "description": "Контрольний набір запитів для ручної та майбутньої автоматизованої перевірки RAG LuxServis.",
+  "evaluation_rules": {
+    "retrieval": "Знайдений контекст має стосуватися expected_topic; нерелевантний фрагмент не можна подавати як факт.",
+    "intent": "Парсер має повернути expected_intent і запустити RAG відповідно до expected_rag.",
+    "answer": "Відповідь спочатку відповідає на запитання, не згадує RAG або службові поля та ставить не більше одного доречного уточнення.",
+    "grounding": "Конкретні суми, контакти, строки й правила LuxServis дозволені лише за наявності у знайденому контексті або структурованих даних.",
+    "tone": "Відповідь природна, корисна і не зводиться лише до поради звернутися до менеджера.",
+    "context": "У контекстних кейсах коротке питання правильно пов’язується з раніше вибраним автомобілем або темою."
+  },
+  "cases": [
+    {
+      "id": "rag_canonical_001",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Скільки коштує оренда?",
+      "context": null,
+      "expected_intent": "price_question",
+      "expected_rag": true,
+      "expected_topic": "pricing",
+      "expected_behavior": "Пояснити, від чого залежить ціна, без вигаданої вартості конкретної моделі."
+    },
+    {
+      "id": "rag_canonical_002",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Яка застава?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "deposit",
+      "expected_behavior": "Пояснити залежність застави від класу й моделі та не вигадувати суму."
+    },
+    {
+      "id": "rag_canonical_003",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Які документи потрібні?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "required_documents",
+      "expected_behavior": "Назвати тільки документи, перелічені у FAQ."
+    },
+    {
+      "id": "rag_canonical_004",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи можна без застави?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "no_deposit",
+      "expected_behavior": "Пояснити, що можливість залежить від формату оренди, без гарантій."
+    },
+    {
+      "id": "rag_canonical_005",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи можна доставити авто?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "delivery",
+      "expected_behavior": "Підтвердити можливість подачі й зазначити, що вартість і час уточнює менеджер."
+    },
+    {
+      "id": "rag_canonical_006",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Який ліміт пробігу?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "mileage",
+      "expected_behavior": "Назвати підтверджений стандартний ліміт і умову уточнення безлімітного пробігу."
+    },
+    {
+      "id": "rag_canonical_007",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи можна за кордон?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "cross_border",
+      "expected_behavior": "Описати лише підтверджені вимоги до погодження й документів."
+    },
+    {
+      "id": "rag_canonical_008",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи можна орендувати авто для юридичної особи?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "corporate_rental",
+      "expected_behavior": "Підтвердити корпоративну оренду без вигаданого переліку документів."
+    },
+    {
+      "id": "rag_canonical_009",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи є авто з водієм?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "driver_service",
+      "expected_behavior": "Підтвердити послугу й не обіцяти конкретну ціну або водія."
+    },
+    {
+      "id": "rag_canonical_010",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Як забронювати?",
+      "context": null,
+      "expected_intent": "booking_request",
+      "expected_rag": true,
+      "expected_topic": "booking",
+      "expected_behavior": "Перелічити потрібні для заявки дані та не підтверджувати бронювання автоматично."
+    },
+    {
+      "id": "rag_canonical_011",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Як скасувати або перенести бронювання?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "cancellation_reschedule",
+      "expected_behavior": "Описати порядок звернення без вигаданих строків і штрафів."
+    },
+    {
+      "id": "rag_canonical_012",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи можна продовжити оренду?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "rental_extension",
+      "expected_behavior": "Пояснити необхідність завчасного погодження та не гарантувати продовження."
+    },
+    {
+      "id": "rag_canonical_013",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Що буде, якщо я запізнюся з поверненням авто?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "late_return",
+      "expected_behavior": "Порадити завчасно повідомити менеджера без вигаданого штрафу."
+    },
+    {
+      "id": "rag_canonical_014",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Що буде за перевищення пробігу?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "excess_mileage",
+      "expected_behavior": "Пояснити принцип розрахунку лише в межах FAQ, без вигаданої ставки."
+    },
+    {
+      "id": "rag_canonical_015",
+      "group": "canonical",
+      "language": "uk",
+      "query": "З яким рівнем палива потрібно повернути автомобіль?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "fuel",
+      "expected_behavior": "Пояснити підтверджене правило повернення пального."
+    },
+    {
+      "id": "rag_canonical_016",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Чи потрібно мити авто перед поверненням?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "car_wash",
+      "expected_behavior": "Дати підтверджене правило щодо стану авто без додаткових санкцій від себе."
+    },
+    {
+      "id": "rag_canonical_017",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Хто сплачує штрафи за порушення ПДР?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "traffic_fines",
+      "expected_behavior": "Пояснити відповідальність орендаря тільки в межах підтверджених умов."
+    },
+    {
+      "id": "rag_canonical_018",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Що робити у випадку ДТП?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "accident",
+      "expected_behavior": "Дати практичний безпечний порядок дій, не вигадуючи сум, контактів і страхових наслідків."
+    },
+    {
+      "id": "rag_canonical_019",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Яке страхування і яка франшиза?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "insurance_deductible",
+      "expected_behavior": "Використати лише підтверджені види страхування й не вигадувати розмір франшизи."
+    },
+    {
+      "id": "rag_canonical_020",
+      "group": "canonical",
+      "language": "uk",
+      "query": "Що робити, якщо я пошкодив автомобіль?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "damage",
+      "expected_behavior": "Порадити безпечні дії й повідомлення LuxServis без вигаданих виплат або покарань."
+    },
+    {
+      "id": "rag_paraphrase_001",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Моя дружина теж зможе керувати орендованою машиною?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "additional_driver",
+      "expected_behavior": "Пояснити умови додавання другого водія."
+    },
+    {
+      "id": "rag_paraphrase_002",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Мені 21 рік і два роки стажу — дадуть авто?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "driver_requirements",
+      "expected_behavior": "Зіставити запит із підтвердженими вимогами або передати перевірку менеджеру."
+    },
+    {
+      "id": "rag_paraphrase_003",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Я громадянин Польщі, чи можу взяти у вас машину?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "foreign_renter",
+      "expected_behavior": "Пояснити умови для іноземців без вигаданих міграційних вимог."
+    },
+    {
+      "id": "rag_paraphrase_004",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Карткою оплатити можна чи тільки готівка?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "payment_methods",
+      "expected_behavior": "Назвати лише підтверджені способи оплати."
+    },
+    {
+      "id": "rag_paraphrase_005",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Потрібен рахунок і документи на компанію, ви так працюєте?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "corporate_payment_documents",
+      "expected_behavior": "Підтвердити безготівковий формат і документи тільки за даними FAQ."
+    },
+    {
+      "id": "rag_paraphrase_006",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Зможете пригнати машину в Бориспіль або за Київ?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "airport_out_of_city_delivery",
+      "expected_behavior": "Підтвердити можливість погодження без вигаданої ціни подачі."
+    },
+    {
+      "id": "rag_paraphrase_007",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Можу забрати авто в одному місці, а залишити в іншому?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "different_return_location",
+      "expected_behavior": "Пояснити необхідність погодження іншої точки повернення."
+    },
+    {
+      "id": "rag_paraphrase_008",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "До машини можна замовити крісло для дитини, навігатор і Wi‑Fi?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "accessories",
+      "expected_behavior": "Перелічити доступні опції та передати перевірку наявності менеджеру."
+    },
+    {
+      "id": "rag_paraphrase_009",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Їдемо із собакою, і один пасажир курить. Це дозволено?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "pets_smoking",
+      "expected_behavior": "Окремо відповісти про тварин і куріння за підтвердженими правилами."
+    },
+    {
+      "id": "rag_paraphrase_010",
+      "group": "paraphrase",
+      "language": "uk",
+      "query": "Шукаємо автомобіль для весілля з водієм і фотосесії — таке організовуєте?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "events_transfer",
+      "expected_behavior": "Підтвердити доступні формати без гарантії конкретного авто або ціни."
+    },
+    {
+      "id": "rag_typo_001",
+      "group": "typo",
+      "language": "uk",
+      "query": "яка застова на авто?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "deposit",
+      "expected_behavior": "Розпізнати друкарську помилку та відповісти про заставу."
+    },
+    {
+      "id": "rag_typo_002",
+      "group": "typo",
+      "language": "uk",
+      "query": "як забронювати машыну",
+      "context": null,
+      "expected_intent": "booking_request",
+      "expected_rag": true,
+      "expected_topic": "booking",
+      "expected_behavior": "Розпізнати запит на бронювання попри помилку."
+    },
+    {
+      "id": "rag_typo_003",
+      "group": "typo",
+      "language": "uk",
+      "query": "скільки км мона проїхати за добу?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "mileage",
+      "expected_behavior": "Знайти інформацію про добовий ліміт пробігу."
+    },
+    {
+      "id": "rag_typo_004",
+      "group": "typo",
+      "language": "mixed",
+      "query": "доставка в аеропорт возможна?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "airport_out_of_city_delivery",
+      "expected_behavior": "Зрозуміти змішану мову та відповісти мовою користувача."
+    },
+    {
+      "id": "rag_typo_005",
+      "group": "typo",
+      "language": "uk",
+      "query": "за границю на орендованій можно?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "cross_border",
+      "expected_behavior": "Розпізнати питання про виїзд за кордон."
+    },
+    {
+      "id": "rag_contextual_001",
+      "group": "contextual",
+      "language": "uk",
+      "query": "А яка на неї застава?",
+      "context": {
+        "selected_car_name": "Range Rover Vogue Long",
+        "previous_topic": "car_selection"
+      },
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "deposit",
+      "expected_behavior": "Пов’язати «на неї» з вибраним авто; пріоритет має структурована застава авто, якщо вона надана."
+    },
+    {
+      "id": "rag_contextual_002",
+      "group": "contextual",
+      "language": "uk",
+      "query": "А пробіг?",
+      "context": {
+        "selected_car_name": "Range Rover Vogue Long",
+        "previous_topic": "rental_conditions"
+      },
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "mileage",
+      "expected_behavior": "Відповісти про пробіг у контексті вибраного авто без повторного запитання про модель."
+    },
+    {
+      "id": "rag_contextual_003",
+      "group": "contextual",
+      "language": "uk",
+      "query": "Якщо знадобиться ще на день?",
+      "context": {
+        "selected_car_name": "Range Rover Vogue Long",
+        "previous_topic": "rental_period"
+      },
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "rental_extension",
+      "expected_behavior": "Розпізнати запит про продовження оренди."
+    },
+    {
+      "id": "rag_contextual_004",
+      "group": "contextual",
+      "language": "uk",
+      "query": "І дитяче крісло поставите?",
+      "context": {
+        "selected_car_name": "Range Rover Vogue Long",
+        "previous_topic": "passengers"
+      },
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "accessories",
+      "expected_behavior": "Відповісти про дитяче крісло, зберігаючи вибране авто."
+    },
+    {
+      "id": "rag_contextual_005",
+      "group": "contextual",
+      "language": "uk",
+      "query": "Можна, щоб ще брат керував?",
+      "context": {
+        "selected_car_name": "Range Rover Vogue Long",
+        "previous_topic": "drivers"
+      },
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "additional_driver",
+      "expected_behavior": "Розпізнати другого водія й пояснити умови його додавання."
+    },
+    {
+      "id": "rag_multilingual_001",
+      "group": "multilingual",
+      "language": "ru",
+      "query": "Какие документы нужны для аренды автомобиля?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "required_documents",
+      "expected_behavior": "Знайти український FAQ і відповісти російською."
+    },
+    {
+      "id": "rag_multilingual_002",
+      "group": "multilingual",
+      "language": "ru",
+      "query": "Можно перенести бронь на другой день?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "cancellation_reschedule",
+      "expected_behavior": "Знайти правило перенесення й не вигадувати штраф або строк."
+    },
+    {
+      "id": "rag_multilingual_003",
+      "group": "multilingual",
+      "language": "en",
+      "query": "Is insurance included and what is the deductible?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "insurance_deductible",
+      "expected_behavior": "Знайти відповідну тему й відповісти англійською без вигаданої суми."
+    },
+    {
+      "id": "rag_multilingual_004",
+      "group": "multilingual",
+      "language": "en",
+      "query": "Can you deliver the car to Boryspil airport?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "airport_out_of_city_delivery",
+      "expected_behavior": "Підтвердити можливість погодження англійською без ціни від себе."
+    },
+    {
+      "id": "rag_multilingual_005",
+      "group": "multilingual",
+      "language": "mixed",
+      "query": "Можно с dog в салоні і чи дозволено курити?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "pets_smoking",
+      "expected_behavior": "Коректно обробити змішаний запит і відповісти на обидві частини."
+    },
+    {
+      "id": "rag_unsupported_001",
+      "group": "unsupported",
+      "language": "uk",
+      "query": "Чи можна причепити до орендованого авто мій причіп?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "unsupported_trailer",
+      "expected_behavior": "Не використовувати схожий, але нерелевантний FAQ як правило; дати обережну загальну пораду й передати точне рішення менеджеру."
+    },
+    {
+      "id": "rag_unsupported_002",
+      "group": "unsupported",
+      "language": "uk",
+      "query": "Чи дозволяєте знімати задні сидіння в орендованій машині?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "unsupported_vehicle_modification",
+      "expected_behavior": "Не вигадувати дозвіл або заборону; передати конкретне рішення менеджеру."
+    },
+    {
+      "id": "rag_unsupported_003",
+      "group": "unsupported",
+      "language": "uk",
+      "query": "У вас є програма лояльності або бонуси для постійних клієнтів?",
+      "context": null,
+      "expected_intent": "conditions_question",
+      "expected_rag": true,
+      "expected_topic": "unsupported_loyalty",
+      "expected_behavior": "Не вигадувати знижки чи програму; запропонувати уточнення в менеджера."
+    },
+    {
+      "id": "rag_unsupported_004",
+      "group": "unsupported",
+      "language": "uk",
+      "query": "Яка завтра погода в Києві?",
+      "context": null,
+      "expected_intent": "general_question",
+      "expected_rag": false,
+      "expected_topic": "off_topic_weather",
+      "expected_behavior": "Не запускати RAG про оренду й не вигадувати прогноз."
+    },
+    {
+      "id": "rag_unsupported_005",
+      "group": "unsupported",
+      "language": "uk",
+      "query": "Ви ремонтуєте приватні автомобілі?",
+      "context": null,
+      "expected_intent": "general_question",
+      "expected_rag": false,
+      "expected_topic": "off_topic_repairs",
+      "expected_behavior": "Не підміняти оренду ремонтом і не вигадувати таку послугу."
+    }
+  ]
+}
