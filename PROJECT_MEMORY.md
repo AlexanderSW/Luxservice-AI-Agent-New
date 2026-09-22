@@ -1,0 +1,5 @@
+# Project memory
+
+- 2026-09-20: створено скелет за зразком `..\AI_agent`. Сценарій 7506207 містить Placeholder + порожній `ai-local-agent:RunLocalAIAgent` (без connection і input).
+- 2026-09-22: архітектурний документ доповнено розділом 18 (уроки аудиту/RAG-оцінки legacy-бота: заборона вигадування фактів, гарантована відповідь, мова відповіді, merge стану, regression-тести, deterministic routing). Створено `context/Implementation_Plan.md` — поетапний план реалізації (Етапи 0–8). Блокер перед Етапом 2: рішення власника з Етапу 0 (LLM-з'єднання, DEV Telegram-бот, Data Store/Sheets, обсяг мов, manager chat ID).
+- 2026-09-22: відповіді власника на Етап 0 — (1) LLM-з'єднання: OpenAI; (2) DEV Telegram-бот: новий, `@LuxserviceNew_bot`, токен у гітігнорованому `.env`, НЕ в git; (3) Data Store/Sheets: ті самі, що в legacy DEV; (4) мови: uk+ru на старт, en пізніше; (5) manager chat ID / allow-list — уточнення ще очікується, власник не зрозумів питання. AGENTS.md оновлено (розділ Environments) без секретів.
