@@ -5,6 +5,7 @@
   "organization_id": 7767488,
   "zone": "eu1.make.com",
   "legacy_reference_scenario_id": 6906644,
+  "manager_group_chat_id": -5186027062,
   "agent": {
     "module": "ai-local-agent:RunLocalAIAgent",
     "thread_id_source": "telegram chat.id",

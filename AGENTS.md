@@ -11,6 +11,7 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 - DEV Telegram bot: `@LuxserviceNew_bot` (dedicated, separate from the legacy DEV bot). Token lives only in local `.env` (`TELEGRAM_DEV_BOT_TOKEN`, gitignored) — never commit it or paste it into any tracked file.
 - Data Store / Google Sheets for DEV: reuse the same legacy DEV sheets/stores (owner decision, 2026-09-22) — no new copies for now.
 - Language rollout: uk + ru required from Stage 1; en is deferred to a later stage (owner decision, 2026-09-22).
+- Manager handoff group: same Telegram group as the legacy bot (owner decision, 2026-09-22). Chat ID lives in `config/agent_config.json` (`manager_group_chat_id`) — read it from there, never hard-code it again in prompts or individual Telegram modules (this was audit finding #11 in the legacy bot).
 
 ## Canonical paths
 
