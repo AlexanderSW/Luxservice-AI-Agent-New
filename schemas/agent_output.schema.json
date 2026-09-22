@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Luxservice AI Agent structured output",
+  "type": "object",
+  "required": ["reply_text", "language"],
+  "properties": {
+    "reply_text": { "type": "string", "description": "Final client-facing Telegram message" },
+    "language": { "enum": ["uk", "ru", "en"] },
+    "buttons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text", "callback_data"],
+        "properties": {
+          "text": { "type": "string" },
+          "callback_data": { "type": "string" }
+        }
+      }
+    },
+    "lead_ready": { "type": "boolean" },
+    "handoff_to_manager": { "type": "boolean" }
+  }
+}

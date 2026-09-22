@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luxservis.local/schemas/car_selection_result.schema.json",
+  "title": "Random car selection result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "selected_text",
+    "selected_models",
+    "selected_model_1",
+    "selected_model_2",
+    "selected_model_3",
+    "list_text",
+    "choice_prompt",
+    "reply_markup",
+    "candidate_count",
+    "selected_count",
+    "excluded_previous_count"
+  ],
+  "properties": {
+    "selected_text": { "type": "string" },
+    "selected_models": { "type": "string" },
+    "selected_model_1": { "type": "string" },
+    "selected_model_2": { "type": "string" },
+    "selected_model_3": { "type": "string" },
+    "list_text": { "type": "string" },
+    "choice_prompt": { "type": "string" },
+    "reply_markup": {
+      "type": "string",
+      "description": "JSON-serialized Telegram InlineKeyboardMarkup generated only from selected models."
+    },
+    "candidate_count": { "type": "integer", "minimum": 0 },
+    "selected_count": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "excluded_previous_count": { "type": "integer", "minimum": 0 }
+  }
+}

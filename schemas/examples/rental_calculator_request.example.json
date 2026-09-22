@@ -1,0 +1,16 @@
+  {
+    "car_name": "Citroen C4 Grand Picasso 1.6 Hdi",
+    "stated_quantity": 5,
+    "stated_unit": "day",
+    "services": [
+      "delivery_city",
+      {
+        "code": "child_seat",
+        "quantity": 1
+      },
+      {
+        "code": "driver",
+        "billable_units": 2
+      }
+    ]
+  }

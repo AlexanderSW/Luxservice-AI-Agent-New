@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luxservis.local/schemas/rental_calculator_request.schema.json",
+  "title": "LuxServis rental calculator request",
+  "type": "object",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "anyOf": [
+        { "required": ["pickup_datetime", "return_datetime"] },
+        { "required": ["stated_quantity", "stated_unit"] }
+      ]
+    },
+    {
+      "anyOf": [
+        { "required": ["car_name"] },
+        { "required": ["rates"] }
+      ]
+    }
+  ],
+  "properties": {
+    "car_id": { "type": ["string", "null"] },
+    "car_name": { "type": ["string", "null"] },
+    "pickup_datetime": { "type": ["string", "null"], "format": "date-time" },
+    "return_datetime": { "type": ["string", "null"], "format": "date-time" },
+    "stated_quantity": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "stated_unit": { "type": ["string", "null"], "enum": ["day", "hour", null] },
+    "minimum_days": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1 },
+        { "type": "string", "pattern": "^\\d+\\s*(доба|доби|діб|day|days)(\\s|;|$)" }
+      ],
+      "default": 1
+    },
+    "currency": { "type": "string", "const": "UAH", "default": "UAH" },
+    "pricing_mode": {
+      "type": "string",
+      "enum": ["per_day", "per_km_with_driver"],
+      "default": "per_day"
+    },
+    "language": { "type": "string", "enum": ["uk", "ru", "en"], "default": "uk" },
+    "rule_version": { "type": ["string", "null"] },
+    "pricing_version": { "type": ["string", "null"] },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["1_3", "4_12", "13_29", "30_plus"],
+      "properties": {
+        "1_3": { "$ref": "#/$defs/positiveMoney" },
+        "4_12": { "$ref": "#/$defs/positiveMoney" },
+        "13_29": { "$ref": "#/$defs/positiveMoney" },
+        "30_plus": { "$ref": "#/$defs/positiveMoney" }
+      }
+    },
+    "deposit": { "$ref": "#/$defs/nonNegativeMoney" },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/serviceSelection" },
+      "default": []
+    },
+    "delivery": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/deliveryItem" },
+      "default": []
+    },
+    "extras": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/extraItem" },
+      "default": []
+    }
+  },
+  "$defs": {
+    "positiveMoney": {
+      "oneOf": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        {
+          "type": "string",
+          "pattern": "^\\d[\\d \\u00a0]*(?:[.,]\\d+)?\\s*(?:грн\\.?(?:\\s*/\\s*доба)?|UAH|₴)?$"
+        }
+      ]
+    },
+    "nonNegativeMoney": {
+      "oneOf": [
+        { "type": "number", "minimum": 0 },
+        {
+          "type": "string",
+          "pattern": "^\\d[\\d \\u00a0]*(?:[.,]\\d+)?\\s*(?:грн\\.?|UAH|₴)?$"
+        }
+      ]
+    },
+    "serviceSelection": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code"],
+          "properties": {
+            "code": { "type": "string", "minLength": 1 },
+            "quantity": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
+            "billable_units": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      ]
+    },
+    "baseCharge": {
+      "type": "object",
+      "required": ["code", "unit_price"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "label": { "type": ["string", "null"] },
+        "unit_price": { "$ref": "#/$defs/nonNegativeMoney" },
+        "quantity": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
+        "billable_units": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "deliveryItem": {
+      "allOf": [
+        { "$ref": "#/$defs/baseCharge" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": { "type": "string", "minLength": 1 },
+            "label": { "type": ["string", "null"] },
+            "unit_price": { "$ref": "#/$defs/nonNegativeMoney" },
+            "quantity": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
+            "billable_units": { "type": "number", "exclusiveMinimum": 0 },
+            "pricing_unit": { "type": "string", "enum": ["per_unit", "per_rental"], "default": "per_unit" }
+          }
+        }
+      ]
+    },
+    "extraItem": {
+      "allOf": [
+        { "$ref": "#/$defs/baseCharge" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": { "type": "string", "minLength": 1 },
+            "label": { "type": ["string", "null"] },
+            "unit_price": { "$ref": "#/$defs/nonNegativeMoney" },
+            "quantity": { "type": "number", "exclusiveMinimum": 0, "default": 1 },
+            "billable_units": { "type": "number", "exclusiveMinimum": 0 },
+            "pricing_unit": {
+              "type": "string",
+              "enum": ["per_unit", "per_rental", "per_day", "per_hour"],
+              "default": "per_unit"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

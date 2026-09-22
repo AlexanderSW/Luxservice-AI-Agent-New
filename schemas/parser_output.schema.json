@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luxservis.local/schemas/parser_output.schema.json",
+  "title": "Telegram assistant parser output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "intent", "car_name", "car_type", "primary_search_tag",
+    "secondary_search_tag", "third_search_tag", "search_tags",
+    "preferred_class", "trip_purpose", "event_type", "passenger_count",
+    "rental_duration", "rental_date", "rental_time", "pickup_location", "return_location",
+    "roof_type", "driver_needed", "budget", "client_name", "client_phone",
+    "language", "choice_number"
+  ],
+  "properties": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "car_question", "car_selection_request", "recommendation_choice",
+        "date_provided", "time_location_provided", "contact_provided",
+        "booking_request", "general_question", "price_question",
+        "conditions_question", "manager_request", "unknown"
+      ]
+    },
+    "car_name": { "type": ["string", "null"] },
+    "car_type": { "type": ["string", "null"] },
+    "primary_search_tag": { "type": ["string", "null"] },
+    "secondary_search_tag": { "type": ["string", "null"] },
+    "third_search_tag": { "type": ["string", "null"] },
+    "search_tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "preferred_class": { "type": ["string", "null"] },
+    "trip_purpose": { "type": ["string", "null"] },
+    "event_type": { "type": ["string", "null"] },
+    "passenger_count": { "type": ["string", "null"] },
+    "rental_duration": { "type": ["string", "null"] },
+    "rental_date": { "type": ["string", "null"] },
+    "rental_time": { "type": ["string", "null"] },
+    "pickup_location": { "type": ["string", "null"] },
+    "return_location": { "type": ["string", "null"] },
+    "roof_type": { "type": ["string", "null"] },
+    "driver_needed": { "type": ["string", "null"] },
+    "budget": { "type": ["string", "null"] },
+    "client_name": { "type": ["string", "null"] },
+    "client_phone": { "type": ["string", "null"] },
+    "language": { "type": ["string", "null"], "enum": ["uk", "ru", "en", null] },
+    "choice_number": { "type": ["string", "null"], "enum": ["1", "2", "3", null] }
+  }
+}

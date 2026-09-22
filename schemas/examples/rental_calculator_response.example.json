@@ -1,0 +1,37 @@
+{
+    "schema_version": "1.1",
+    "status": "calculated",
+    "car_id": null,
+    "car_name": "Mercedes C300 W205",
+    "currency": "UAH",
+    "pricing_mode": "per_day",
+    "rule_version": "24h-round-up-tariff-v2",
+    "pricing_version": "google-sheet:Авто LuxServis",
+    "duration_source": "stated_days",
+    "duration_hours": 120,
+    "rental_days": 5,
+    "minimum_days": 1,
+    "billable_days": 5,
+    "tariff_band": "4_12",
+    "tariff_label": "4–12",
+    "daily_rate": 3150,
+    "rental_subtotal": 15750,
+    "delivery_items": [],
+    "delivery_total": 0,
+    "extra_items": [
+        {
+            "code": "driver",
+            "label": "Водій",
+            "pricing_unit": "per_hour",
+            "quantity": 1,
+            "billable_units": 2,
+            "unit_price": 600,
+            "line_total": 1200
+        }
+    ],
+    "extras_total": 1200,
+    "estimated_total": 16950,
+    "deposit": 45000,
+    "amount_with_deposit": 61950,
+    "warnings": []
+}

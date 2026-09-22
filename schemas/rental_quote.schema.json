@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luxservis.local/schemas/rental_quote.schema.json",
+  "title": "LuxServis preliminary rental quote",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "status", "car_id", "car_name", "currency", "pricing_mode", "rule_version",
+    "pricing_version", "duration_source", "duration_hours", "rental_days", "minimum_days",
+    "billable_days", "tariff_band", "tariff_label", "daily_rate", "rental_subtotal",
+    "delivery_items", "delivery_total", "extra_items", "extras_total", "estimated_total",
+    "deposit", "amount_with_deposit", "warnings"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.1" },
+    "status": { "type": "string", "const": "calculated" },
+    "car_id": { "type": ["string", "null"] },
+    "car_name": { "type": ["string", "null"] },
+    "currency": { "type": "string", "const": "UAH" },
+    "pricing_mode": { "type": "string", "const": "per_day" },
+    "rule_version": { "type": "string", "minLength": 1 },
+    "pricing_version": { "type": ["string", "null"] },
+    "duration_source": { "type": "string", "enum": ["date_duration", "stated_days", "stated_hours"] },
+    "duration_hours": { "type": "number", "exclusiveMinimum": 0 },
+    "rental_days": { "type": "integer", "minimum": 1 },
+    "minimum_days": { "type": "integer", "minimum": 1 },
+    "billable_days": { "type": "integer", "minimum": 1 },
+    "tariff_band": { "type": "string", "enum": ["1_3", "4_12", "13_29", "30_plus"] },
+    "tariff_label": { "type": "string", "enum": ["1–3", "4–12", "13–29", "30+"] },
+    "daily_rate": { "type": "number", "exclusiveMinimum": 0 },
+    "rental_subtotal": { "type": "number", "minimum": 0 },
+    "delivery_items": { "type": "array", "items": { "$ref": "#/$defs/calculatedCharge" } },
+    "delivery_total": { "type": "number", "minimum": 0 },
+    "extra_items": { "type": "array", "items": { "$ref": "#/$defs/calculatedCharge" } },
+    "extras_total": { "type": "number", "minimum": 0 },
+    "estimated_total": { "type": "number", "minimum": 0 },
+    "deposit": { "type": ["number", "null"], "minimum": 0 },
+    "amount_with_deposit": { "type": ["number", "null"], "minimum": 0 },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "calculatedCharge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "label", "pricing_unit", "quantity", "billable_units", "unit_price", "line_total"],
+      "properties": {
+        "code": { "type": "string" },
+        "label": { "type": "string" },
+        "pricing_unit": { "type": "string", "enum": ["per_unit", "per_rental", "per_day", "per_hour"] },
+        "quantity": { "type": "number", "exclusiveMinimum": 0 },
+        "billable_units": { "type": "number", "exclusiveMinimum": 0 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "line_total": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
