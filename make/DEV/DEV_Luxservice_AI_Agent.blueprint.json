@@ -1,0 +1,37 @@
+{
+  "name": "[DEV] Luxservice AI Agent",
+  "flow": [
+    {
+      "id": 4,
+      "filter": null,
+      "module": "placeholder:Placeholder",
+      "metadata": { "designer": { "x": -300, "y": 0 } }
+    },
+    {
+      "id": 1,
+      "tools": [],
+      "module": "ai-local-agent:RunLocalAIAgent",
+      "version": 0,
+      "metadata": { "designer": { "x": 0, "y": 0 } }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": { "orphans": [] },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "scheduling": { "type": "indefinitely", "interval": 900 },
+  "interface": { "input": [], "output": [] }
+}
