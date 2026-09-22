@@ -1,0 +1,7 @@
+.history
+.env
+*.local.json
+node_modules/
+coverage/
+.firecrawl/
+ччч
