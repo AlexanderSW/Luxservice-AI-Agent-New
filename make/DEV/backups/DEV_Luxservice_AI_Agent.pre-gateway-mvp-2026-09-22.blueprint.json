@@ -1,0 +1,46 @@
+{
+  "flow": [
+    {
+      "id": 4,
+      "filter": null,
+      "module": "placeholder:Placeholder",
+      "metadata": { "designer": { "x": -300, "y": 0 } }
+    },
+    {
+      "id": 1,
+      "tools": [],
+      "module": "ai-local-agent:RunLocalAIAgent",
+      "version": 0,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "messages": [
+            { "message": "Input: Value must not be empty.", "category": "setupreq", "severity": "error" },
+            { "message": "This module doesn't have a connection. Create a connection in the module settings to continue.", "category": "setupreq", "severity": "error" }
+          ]
+        }
+      }
+    }
+  ],
+  "name": "[DEV] Luxservice AI Agent",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": { "orphans": [] },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "scheduling": { "type": "indefinitely", "interval": 900 },
+  "interface": { "input": [], "output": [] }
+}

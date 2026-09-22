@@ -6,6 +6,18 @@
   "zone": "eu1.make.com",
   "legacy_reference_scenario_id": 6906644,
   "manager_group_chat_id": -5186027062,
+  "llm_connection": { "provider": "openai", "connection_id": 7642218, "connection_name": "My OpenAI connection", "status": "reused_existing" },
+  "telegram": {
+    "bot_username": "LuxserviceNew_bot",
+    "connection_status": "pending_owner_confirmation",
+    "credential_request_id": "ae8fb23a-79d6-49e1-bff0-1a94da6e5518",
+    "credential_request_public_uri": "https://eu1.make.com/1769441/credentials-requests/inbox?requestId=ae8fb23a-79d6-49e1-bff0-1a94da6e5518",
+    "note": "Token lives only in local .env (TELEGRAM_DEV_BOT_TOKEN). Connection/hook/Watch Updates module are created only after the owner confirms this credential request in Make."
+  },
+  "data_stores": {
+    "session": { "data_store_id": 129363, "datastructure_id": 437182, "name": "LuxServis Telegram Data store", "status": "reused_legacy_per_owner_decision" },
+    "processed_updates": { "data_store_id": 194862, "datastructure_id": 595232, "name": "DEV Luxservice AI Agent — Processed Updates", "status": "created_2026-09-22", "purpose": "Idempotency guard keyed by Telegram update_id; closes legacy audit finding #4" }
+  },
   "agent": {
     "module": "ai-local-agent:RunLocalAIAgent",
     "thread_id_source": "telegram chat.id",
