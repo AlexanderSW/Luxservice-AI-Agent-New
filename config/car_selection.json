@@ -1,0 +1,24 @@
+{
+  "version": 3,
+  "candidate_pool_limit": 500,
+  "result_count": 3,
+  "strategy": "fisher_yates_without_replacement",
+  "record_delimiter": "\n---CAR---\n",
+  "exclude_previous_on_alternative_request": true,
+  "budget_filter": {
+    "unit": "UAH per day",
+    "mode": "numeric_min_max_bounds",
+    "catalog_field": "Ціна від"
+  },
+  "alternative_request_markers": [
+    "інші",
+    "ще",
+    "альтернатив",
+    "не ці",
+    "другие",
+    "ещё",
+    "еще",
+    "other",
+    "more options"
+  ]
+}

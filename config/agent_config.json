@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "scenario_id": 7506207,
+  "team_id": 1769441,
+  "organization_id": 7767488,
+  "zone": "eu1.make.com",
+  "legacy_reference_scenario_id": 6906644,
+  "agent": {
+    "module": "ai-local-agent:RunLocalAIAgent",
+    "thread_id_source": "telegram chat.id",
+    "output_type": "make-schema",
+    "output_schema": "schemas/agent_output.schema.json",
+    "history_count": 10,
+    "system_prompt": "prompts/agent/system.md"
+  },
+  "tools": [
+    { "name": "search_catalog", "status": "planned", "purpose": "Filter Google Sheets catalog by tags; return up to 3 random unique cars" },
+    { "name": "get_dialog_state", "status": "planned", "purpose": "Read Data Store state for chat_id" },
+    { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
+    { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
+    { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
+    { "name": "faq_lookup", "status": "planned", "purpose": "FAQ / knowledge-file retrieval" }
+  ]
+}

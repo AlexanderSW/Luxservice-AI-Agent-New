@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "default_language": "uk",
+  "supported_languages": ["uk", "ru", "en"],
+  "max_follow_up_questions": 1,
+  "answer_user_question_first": true,
+  "avoid_repeated_greetings": true,
+  "avoid_repeated_disclaimers": true,
+  "availability_requires_manager_confirmation": true,
+  "booking_requires_manager_confirmation": true,
+  "allowed_catalog_facts_only": true
+}
+
