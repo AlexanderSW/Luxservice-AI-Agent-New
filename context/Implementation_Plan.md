@@ -52,21 +52,50 @@
 
 - [ ] Backup поточного `make/DEV/DEV_Luxservice_AI_Agent.blueprint.json` через live export.
 - [ ] Додати `Telegram Bot → Watch Updates` (Етап 0.2 — новий DEV-бот).
-- [ ] Додати Data Store `processed_updates` (dedup по `update_id`) і Data Store сесії клієнта (`chat_id`).
-- [ ] Налаштувати `RunLocalAIAgent`: `connection` (Етап 0.1), `threadId = chat.id`, `system_prompt = prompts/agent/system.md`, `output schema = schemas/agent_output.schema.json`, `history count ≈ 12–20`, tools = `[]`.
-- [ ] Додати **гарантований fallback**: якщо `reply_text` порожній або модуль агента впав — детермінований canned-текст замість тихого завершення (розділ 18.2).
-- [ ] `Telegram Bot → Send a Text Message`.
-- [ ] Ручний тест: 5–10 повідомлень (uk/ru/en, /start, /reset) у живому DEV-боті; підтвердити пам'ять діалогу між повідомленнями.
+- [x] Додати Data Store `processed_updates` (dedup по `update_id`) — окремий store id `194862` (не reuse legacy). Data Store сесії клієнта (`chat_id`) — **відкладено до Етапу 4**; для MVP пам'ять діалогу забезпечує лише `threadId` агента.
+- [x] Налаштувати `RunLocalAIAgent`: `connection` = OpenAI id `7642218` ("My OpenAI connection", Етап 0.1), `threadId = chat.id`, `system_prompt` = спрощена MVP-версія `prompts/agent/system.md` (без tool-інструкцій), `outputType = make-schema` з inline-схемою (не reusable Data Structure), `iterationsFromHistoryCount = 10`, `defaultModel = gpt-4o-mini` (НЕ RPC-дефолт `gpt-6-astra` — reasoning-модель, дорожча і потребує верифікованої OpenAI-організації; власник підтвердив вибір), tools = `[]`.
+- [x] Додано **гарантований fallback**: `SendReplyMessage.text = {{ifempty(1.jsonResponse.reply_text; "canned-текст")}}`.
+- [x] `Telegram Bot → Send a Text Message`.
+- [x] Deterministic-роутинг `/start`/`/reset` через `builtin:BasicRouter` (id 14) — реалізовано одразу в Етапі 2, а не окремо.
+- [x] Ручний тест у живому DEV-боті (`@LuxserviceNew_bot`) підтвердив: агент відповідає, `/start`/`/reset` обробляються без LLM.
 
-**Definition of Done:** живий DEV-бот відповідає на довільний текст структуровано, жодне повідомлення не залишається без відповіді, `/start`/`/reset` обробляються детерміновано (без LLM).
+**Definition of Done — ✅ закрито 2026-09-22.** Живий сценарій `7506207`: `telegram:WatchUpdates`(10) → `datastore:ExistRecord`(11) → filter → `datastore:AddRecord`(12) → `builtin:BasicRouter`(14) з трьома гілками (`/start`→15, `/reset`→16, інше→агент(1)+`SendReplyMessage`(13)). `sequential:true`, `instant:true`, scheduling `immediately`. Локальний `make/DEV/DEV_Luxservice_AI_Agent.blueprint.json` звірено з live — ідентичний.
+
+**Знайдені й виправлені live-баги (важливо для майбутніх правок blueprint через Make MCP):**
+
+1. Filter-оператор `"o": "boolean:false"` — НЕ існує в Make, ламає фільтр мовчки (Make рендерить нерозпізнану мітку `##filter.boolean:false.label`, бандли блокуються без помилки). Робочий еквівалент: `{"a": "{{X.boolField}}", "o": "text:notequal", "b": "true"}`.
+2. `RunLocalAIAgent` вимагає явного `defaultModel` у `mapper`. `validate_module_configuration` показує його як "appliedDefault" — це **лише симуляція**; реальний збережений blueprint без явного поля падає в рантаймі з `400 DataError: config.llmConfig.llmModel Required`. Завжди задавати `defaultModel` явно.
+3. Прапорці `isinvalid`/`isActive`/`islinked` з `scenarios_get` можуть бути тимчасово застарілими (спостерігалось після конкурентних правок через UI + API); авторитетне джерело правди — execution log (`executions_list`/`executions_get-detail`) і сам факт живих виконань, а не ці прапорці.
+4. "Replay run" у Make UI форсує виконання повз наші власні dedup-фільтри аж до реального обмеження на рівні Data Store ("Duplicate key error") — це очікувано для replay одного й того самого update_id, не баг логіки дедупу.
 
 ---
 
 ## Етап 3 — `SearchCars` (`search_catalog`) і кнопки вибору авто
 
-- [ ] Google Sheets `Search Rows` (ліміт 500, потрібний тег) → Text Aggregator → Make Code — портувати `make/modules/random_car_selector.js` (Fisher–Yates без повторів, виключення попередніх при "інші варіанти", згідно `config/car_selection.json`).
+**Статус: заплановано, розвідку виконано 2026-09-22, білд ще не почато ("чистий аркуш" — окрема сесія).**
+
+### Каталог (розвідано через `google-sheets:listSheets`/`getSheetContent`)
+
+- Google Sheets ID: `1thzqT25nwcUKHh-DIHxrgSuqwe0tacJ-Tq0YCQNJqbw` ("Авто LuxServis DEV").
+- Вкладки: **"Авто LuxServis"** (основна, 22 колонки, потрібна нам), "Підсумок", "Примітки", "Rental services" (не потрібні для пошуку).
+- Колонки вкладки "Авто LuxServis" (0-indexed від A):
+  `A` Марка/модель · `B` Клас · `C` Кількість місць · `D` Коробка передач · `E` Витрата пального · `F` Ціна від · `G` Застава · `H` Мінімальний строк оренди · `I` З водієм · `J` Виїзд за кордон · `K` **Статус наявності** (напр. `"Активно на сайті"` — фільтр доступності) · `L` Коментар менеджера · `M` Джерело · `N` Синоніми · `O` **Теги** (основне поле пошуку — той самий словник тегів, що в `prompts/shared/parser.md`: `suv, sedan, minivan, city, family, wedding, ...`) · `P` Посилання на авто · `Q` Фото URL · `R` Ціна 1–3 діб · `S` Ціна 4–12 діб · `T` Ціна 13–29 діб · `U` Ціна 30+ діб · `V` Застава, грн.
+- Google-з'єднання: reuse `7641895` ("Test form", той самий Google-акаунт, що й у legacy-каталозі) — не створювати нове.
+- Референс робочого `google-sheets:filterRows`/`getSheetContent` мапера — сценарій `5861547` ("Google sheet", інший проєкт команди, але той самий app/connection pattern).
+
+### Механізм tools — важлива знахідка
+
+- `tools_create`/`tools_update`/`tools_get` (Make MCP) створюють Make "Tool" — але **кожен Tool огортає РІВНО один модуль**, не multi-step flow.
+- `search_catalog` потребує 2 кроки: `google-sheets:filterRows` (пошук за тегом з колонки O + статус з колонки K) → **`code:ExecuteCode`** (нативний Make Code-модуль, назва підтверджена через grep `make/reference/LEGACY_DEV_Telegram_Assistent.blueprint.json` — легасі "Code #56") для Fisher–Yates без повторів.
+- **Відкрите питання, яке потрібно перевірити першим ділом у наступній сесії:** чи можна прив'язати до `RunLocalAIAgent.tools[]` повноцінний Scenario (кілька модулів + `scenarios_set-interface` для input/output), а не лише одномодульний `tools_create`-Tool. Це відповість на відкрите питання §6 п.3 `context/Agent_Design.md`.
+- Діагностичний Tool `7549222` (`[DIAG] Get header + sample row from Авто LuxServis`) лишився в команді Make — використати для подальшої розвідки або видалити вручну в UI (delete-tool в MCP немає).
+
+### Чек-лист білду (після відповіді на відкрите питання вище)
+
+- [ ] Визначитись з механізмом attachment (Tool vs Scenario+interface) — заблокує решту пунктів.
+- [ ] Google Sheets `filterRows` (тег з колонки O, статус з колонки K = "Активно на сайті") → `code:ExecuteCode` — портувати `make/modules/random_car_selector.js` (Fisher–Yates без повторів, виключення попередніх при "інші варіанти", згідно `config/car_selection.json`).
 - [ ] Код генерує inline-кнопки (`choice_1..3`, `other_options`) і повертає точний список моделей; агент пише лише один вступний рядок — текст і кнопки не повинні розходитись (legacy вимога, розділ 6.1 архітектурного документа).
-- [ ] Підключити `search_catalog` як tool агента.
+- [ ] Підключити `search_catalog` як tool агента (`RunLocalAIAgent.tools[]` на сценарії 7506207).
 - [ ] Порівняти вибірку з `tests/fixtures/car_candidates.txt` на детермінізм і рівномірність розподілу (без повторів у межах однієї сесії).
 - [ ] `GetCarDetails` — окремий tool або розширення `search_catalog` з повними полями (ціна за терміни, застава, фото, `car_url`).
 

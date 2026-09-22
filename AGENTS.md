@@ -9,7 +9,8 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 - DEV: `[DEV] Luxservice AI Agent`, Make scenario ID `7506207`, team `1769441`, org `7767488`, zone `eu1.make.com`.
 - Legacy reference: `[DEV] Telegram Assistent`, ID `6906644`. Never modify legacy STAGE `5952750` or PROD `6749835` from this project.
 - DEV Telegram bot: `@LuxserviceNew_bot` (dedicated, separate from the legacy DEV bot). Token lives only in local `.env` (`TELEGRAM_DEV_BOT_TOKEN`, gitignored) — never commit it or paste it into any tracked file.
-- Data Store / Google Sheets for DEV: reuse the same legacy DEV sheets/stores (owner decision, 2026-09-22) — no new copies for now.
+- Session Data Store for DEV: reuse the same legacy DEV data store (owner decision, 2026-09-22) — not yet wired into the scenario (planned for Stage 4). Dedup Data Store (`processed_updates`) is a NEW dedicated store, not shared with legacy.
+- Car catalog: **new dedicated** Google Sheet `1thzqT25nwcUKHh-DIHxrgSuqwe0tacJ-Tq0YCQNJqbw` ("Авто LuxServis DEV"), tab "Авто LuxServis" — NOT the legacy sheet. Full column map in `config/agent_config.json` (`catalog`). Reuses the existing Google connection `7641895` ("Test form").
 - Language rollout: uk + ru required from Stage 1; en is deferred to a later stage (owner decision, 2026-09-22).
 - Manager handoff group: same Telegram group as the legacy bot (owner decision, 2026-09-22). Chat ID lives in `config/agent_config.json` (`manager_group_chat_id`) — read it from there, never hard-code it again in prompts or individual Telegram modules (this was audit finding #11 in the legacy bot).
 
@@ -22,6 +23,7 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 - `schemas/agent_output.schema.json` — structured agent response.
 - `make/modules/*.js` — deterministic logic reused as tool code.
 - `context/Agent_Design.md` — design proposal.
+- `context/Implementation_Plan.md` — staged build-out plan with concrete IDs, decisions and running notes; check this first before starting work on any stage.
 
 ## Make safety
 
@@ -29,6 +31,7 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 2. Preserve connections and webhook references. One focused change at a time.
 3. Do not expose webhook URLs, tokens, API keys or real client data.
 4. Telegram webhook scenarios use immediate scheduling.
+5. Validate module configs with `validate_module_configuration` before pushing a blueprint — but know its limits (see `context/Implementation_Plan.md` Stage 2 "Знайдені й виправлені live-баги"): it accepts filter operator IDs that Make's runtime silently rejects (e.g. `boolean:false` isn't real — use `text:notequal`/`text:equal`), and its "appliedDefaults" (e.g. `ai-local-agent`'s `defaultModel`) are simulation-only and must still be set explicitly in the pushed mapper. After pushing, prefer execution logs (`executions_list`/`executions_get-detail`) over `scenarios_get`'s `isinvalid`/`isActive`/`islinked` flags, which can be transiently stale.
 
 ## AI boundaries
 
