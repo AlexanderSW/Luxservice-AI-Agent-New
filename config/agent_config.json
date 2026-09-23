@@ -49,6 +49,12 @@
     "history_count": 10,
     "system_prompt": "prompts/agent/system.md"
   },
+  "dialogue_regression_harness": {
+    "scenario_id": 7560795,
+    "name": "[DEV] Dialogue Regression Harness",
+    "status": "created_2026-09-23",
+    "purpose": "Standalone StartSubscenario -> RunLocalAIAgent (mirrors live agent config verbatim) -> ReturnData, run via scenarios_run with {message, thread_key}. Lets prompt/tool changes be regression-tested against tests/fixtures/dialogue_regression_cases.md without Telegram and without touching real chat_id data (threadId is TEST-<thread_key>). Keep its module 2 mapper.systemPrompt in sync with the live scenario whenever prompts/agent/system.md changes."
+  },
   "tools": [
     { "name": "search_catalog", "status": "live_merged_2026-09-23", "purpose": "The ONLY catalog tool now (pick_random_cars merged into it 2026-09-23 to cut LLM round-trips per turn from 3 to 2 -- see PROJECT_MEMORY.md cost incident). Scenario tool in main DEV scenario 7506207: calls scenario 7550090 ([DEV] search_catalog (trimmed), see make/DEV/DEV_search_catalog_trimmed.blueprint.json) through scenario-service:CallSubscenario. Inputs: search_tag (required, one word), min_seats (optional), count (optional, default 3), exclude (optional array of row_number). Filters, excludes and randomly picks (Fisher-Yates) server-side in one call; returns tool_output.picked / tool_output.picked_count." },
     { "name": "get_dialog_state", "status": "planned", "purpose": "Read Data Store state for chat_id" },
