@@ -13,11 +13,12 @@
     "connection_status": "confirmed_2026-09-22",
     "hook_id": 3767581,
     "hook_url": "https://hook.eu1.make.com/ki794z5kdw9c9by1p6leb583hou0wklj",
-    "note": "Token lives only in local .env (TELEGRAM_DEV_BOT_TOKEN), never in git. Live flow (scenario 7506207, active): WatchUpdates(10) -> ExistRecord(11) -> [filter !exist] -> AddRecord(12) -> BasicRouter(14) { /start -> SendReplyMessage(15) | /reset -> SendReplyMessage(16) | else -> RunLocalAIAgent(1) -> SendReplyMessage(13) }. Confirmed working end-to-end 2026-09-22."
+    "note": "Token lives only in local .env (TELEGRAM_DEV_BOT_TOKEN), never in git. Live flow (scenario 7506207, active): WatchUpdates(10) -> ExistRecord(11) -> [filter !exist] -> AddRecord(12) -> BasicRouter(14) { /start -> SendReplyMessage(15) | /reset -> AddRecord(31, writes new epoch) -> SendReplyMessage(16) | else -> GetRecord(30, reads epoch) -> RunLocalAIAgent(1, threadId = chat_id + '-' + epoch) -> SendReplyMessage(13) }. Confirmed working end-to-end 2026-09-22; real /reset (epoch rotation) added 2026-09-23."
   },
   "data_stores": {
     "session": { "data_store_id": 129363, "datastructure_id": 437182, "name": "LuxServis Telegram Data store", "status": "reused_legacy_per_owner_decision", "note": "Not yet wired into scenario 7506207 -- planned for Stage 4 (get_dialog_state/save_dialog_state tools)." },
-    "processed_updates": { "data_store_id": 194862, "datastructure_id": 595232, "name": "DEV Luxservice AI Agent — Processed Updates", "status": "created_2026-09-22", "purpose": "Idempotency guard keyed by Telegram update_id; closes legacy audit finding #4" }
+    "processed_updates": { "data_store_id": 194862, "datastructure_id": 595232, "name": "DEV Luxservice AI Agent — Processed Updates", "status": "created_2026-09-22", "purpose": "Idempotency guard keyed by Telegram update_id; closes legacy audit finding #4" },
+    "chat_reset_epoch": { "data_store_id": 195309, "datastructure_id": 596025, "name": "DEV Luxservice AI Agent — Chat Reset Epoch", "status": "created_2026-09-23", "purpose": "Makes /reset actually work: keyed by chat_id, holds an 'epoch' timestamp written on /reset. Agent's threadId = chat_id + '-' + epoch (GetRecord returns null -> ifempty falls back to \"0\" for brand-new chats), so pressing /reset starts a fresh OpenAI conversation thread instead of reusing the ever-growing one tied to chat_id alone." }
   },
   "catalog": {
     "spreadsheet_id": "1thzqT25nwcUKHh-DIHxrgSuqwe0tacJ-Tq0YCQNJqbw",
@@ -49,8 +50,7 @@
     "system_prompt": "prompts/agent/system.md"
   },
   "tools": [
-    { "name": "search_catalog", "status": "live_scenario_tool_2026-09-23", "purpose": "Scenario tool in main DEV scenario 7506207. Calls scenario 7550090 ([DEV] search_catalog (trimmed)) through scenario-service:CallSubscenario and returns only {name,row_number,price,seats,car_class} objects. The tool name remains exactly search_catalog; the former inline google-sheets:filterRows tool was removed." },
-    { "name": "pick_random_cars", "status": "live_2026-09-22", "purpose": "code:ExecuteCode Fisher-Yates pick from a trimmed candidate list; supports exclude[] for re-rolling 'other options'. Inline agent tool, called after search_catalog." },
+    { "name": "search_catalog", "status": "live_merged_2026-09-23", "purpose": "The ONLY catalog tool now (pick_random_cars merged into it 2026-09-23 to cut LLM round-trips per turn from 3 to 2 -- see PROJECT_MEMORY.md cost incident). Scenario tool in main DEV scenario 7506207: calls scenario 7550090 ([DEV] search_catalog (trimmed), see make/DEV/DEV_search_catalog_trimmed.blueprint.json) through scenario-service:CallSubscenario. Inputs: search_tag (required, one word), min_seats (optional), count (optional, default 3), exclude (optional array of row_number). Filters, excludes and randomly picks (Fisher-Yates) server-side in one call; returns tool_output.picked / tool_output.picked_count." },
     { "name": "get_dialog_state", "status": "planned", "purpose": "Read Data Store state for chat_id" },
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
