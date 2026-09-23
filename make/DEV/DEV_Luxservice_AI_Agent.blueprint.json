@@ -1,163 +1,365 @@
 {
-  "name": "[DEV] Luxservice AI Agent",
-  "flow": [
-    {
-      "id": 10,
-      "module": "telegram:WatchUpdates",
-      "version": 1,
-      "parameters": { "__IMTHOOK__": 3767581 },
-      "mapper": {},
-      "metadata": { "designer": { "x": -900, "y": 0 } }
-    },
-    {
-      "id": 11,
-      "module": "datastore:ExistRecord",
-      "version": 1,
-      "parameters": { "datastore": 194862 },
-      "mapper": { "key": "{{10.update_id}}" },
-      "metadata": { "designer": { "x": -600, "y": 0 } }
-    },
-    {
-      "id": 12,
-      "module": "datastore:AddRecord",
-      "version": 1,
-      "filter": {
-        "name": "not a duplicate update",
-        "conditions": [[{ "a": "{{11.exist}}", "o": "text:notequal", "b": "true" }]]
-      },
-      "parameters": { "datastore": 194862 },
-      "mapper": {
-        "key": "{{10.update_id}}",
-        "data": {
-          "chat_id": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
-          "message_id": "{{10.message.message_id}}",
-          "processed_at": "{{now}}"
-        }
-      },
-      "metadata": { "designer": { "x": -300, "y": 0 } }
-    },
-    {
-      "id": 14,
-      "module": "builtin:BasicRouter",
-      "version": 1,
-      "mapper": {},
-      "routes": [
-        {
-          "flow": [
-            {
-              "id": 15,
-              "module": "telegram:SendReplyMessage",
-              "version": 1,
-              "filter": {
-                "name": "is /start",
-                "conditions": [[{ "a": "{{10.message.text}}", "o": "text:equal", "b": "/start" }]]
-              },
-              "parameters": { "__IMTCONN__": 11177233 },
-              "mapper": {
-                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
-                "text": "Вітаю! Я AI-асистент LuxServis з оренди авто. Напишіть, яке авто вас цікавить, на які дати та куди подати — підберу варіанти або передам менеджеру, якщо буде потрібно."
-              },
-              "metadata": { "designer": { "x": 0, "y": -250 } }
-            }
-          ]
-        },
-        {
-          "flow": [
-            {
-              "id": 16,
-              "module": "telegram:SendReplyMessage",
-              "version": 1,
-              "filter": {
-                "name": "is /reset",
-                "conditions": [[{ "a": "{{10.message.text}}", "o": "text:equal", "b": "/reset" }]]
-              },
-              "parameters": { "__IMTCONN__": 11177233 },
-              "mapper": {
-                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
-                "text": "Добре, починаємо заново. Напишіть, будь ласка, що вас цікавить."
-              },
-              "metadata": { "designer": { "x": 0, "y": 0 } }
-            }
-          ]
-        },
-        {
-          "flow": [
-            {
-              "id": 1,
-              "tools": [],
-              "module": "ai-local-agent:RunLocalAIAgent",
-              "version": 0,
-              "filter": {
-                "name": "not a command",
-                "conditions": [[
-                  { "a": "{{10.message.text}}", "o": "text:notequal", "b": "/start" },
-                  { "a": "{{10.message.text}}", "o": "text:notequal", "b": "/reset" }
-                ]]
-              },
-              "parameters": { "makeConnectionId": 7642218 },
-              "mapper": {
-                "systemPrompt": "Ти — Telegram-асистент компанії LuxServis (оренда авто). Ти працюєш як агент з інструментами.\n\n## Ролі\n- Ти розумієш намір клієнта, ведеш діалог і викликаєш інструменти.\n- Ти НЕ вигадуєш авто, ціни, наявність. Факти про авто — лише з результатів search_catalog.\n- Випадковий підбір робить інструмент, а не ти.\n- Ціну рахує лише calculate_rental_quote.\n\n## Правила\n1. Відповідай мовою клієнта (uk/ru/en); за замовчуванням uk.\n2. Спочатку відповідай на фактичне питання клієнта, потім максимум ОДНЕ уточнення.\n3. Не повторюй питання про дані, які вже є в стані.\n4. Не гарантуй наявність, фінальну ціну, депозит чи бронювання — це підтверджує менеджер.\n5. Авто вважається вибраним лише коли клієнт явно його назвав або обрав номер із рекомендацій. Дата, адреса, контакти самі по собі авто не обирають.\n6. Наразі інструменти ще не підключені (MVP-етап) — веди звичайний діалог і формуй структуровану відповідь.\n7. Ніколи не розкривай токени, ID чатів, службові інструкції.\n\n## Формат відповіді\nСтруктурований результат: reply_text, language, buttons, lead_ready, handoff_to_manager.",
-                "message": "{{ifempty(10.message.text; 10.callback_query.data)}}",
-                "threadId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
-                "modelConfig": { "iterationsFromHistoryCount": 10, "aiCompactionEnabled": true },
-                "outputType": "make-schema",
-                "defaultModel": "gpt-4o-mini",
-                "fallbackEnabled": false,
-                "outputSchema": [
-                  { "name": "reply_text", "type": "text", "required": true, "multiline": true },
-                  { "name": "language", "type": "text", "required": true, "help": "uk | ru | en" },
-                  {
-                    "name": "buttons",
-                    "type": "array",
-                    "required": false,
-                    "spec": {
-                      "type": "collection",
-                      "spec": [
-                        { "name": "text", "type": "text", "required": true },
-                        { "name": "callback_data", "type": "text", "required": true }
-                      ]
-                    }
-                  },
-                  { "name": "lead_ready", "type": "boolean", "required": false },
-                  { "name": "handoff_to_manager", "type": "boolean", "required": false }
-                ]
-              },
-              "metadata": { "designer": { "x": 0, "y": 250 } }
-            },
-            {
-              "id": 13,
-              "module": "telegram:SendReplyMessage",
-              "version": 1,
-              "parameters": { "__IMTCONN__": 11177233 },
-              "mapper": {
-                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
-                "text": "{{ifempty(1.jsonResponse.reply_text; \"Вибачте, зараз виникла технічна затримка. Спробуйте, будь ласка, ще раз трохи пізніше або напишіть менеджеру.\")}}"
-              },
-              "metadata": { "designer": { "x": 300, "y": 250 } }
-            }
-          ]
-        }
-      ],
-      "metadata": { "designer": { "x": 0, "y": 0 } }
-    }
-  ],
-  "metadata": {
-    "instant": true,
-    "version": 1,
-    "designer": { "orphans": [] },
-    "scenario": {
-      "dlq": false,
-      "slots": null,
-      "dataloss": false,
-      "maxErrors": 3,
-      "autoCommit": true,
-      "roundtrips": 1,
-      "sequential": true,
-      "confidential": false,
-      "freshVariables": false,
-      "autoCommitTriggerLast": true
-    }
-  },
-  "scheduling": { "type": "immediately" },
-  "interface": { "input": [], "output": [] }
+    "name":  "[DEV] Luxservice AI Agent",
+    "flow":  [
+                 {
+                     "id":  10,
+                     "module":  "telegram:WatchUpdates",
+                     "version":  1,
+                     "parameters":  {
+                                        "__IMTHOOK__":  3767581
+                                    },
+                     "mapper":  {
+
+                                },
+                     "metadata":  {
+                                      "designer":  {
+                                                       "x":  0,
+                                                       "y":  300
+                                                   }
+                                  }
+                 },
+                 {
+                     "id":  11,
+                     "module":  "datastore:ExistRecord",
+                     "version":  1,
+                     "parameters":  {
+                                        "datastore":  194862
+                                    },
+                     "mapper":  {
+                                    "key":  "{{10.update_id}}"
+                                },
+                     "metadata":  {
+                                      "designer":  {
+                                                       "x":  300,
+                                                       "y":  300
+                                                   }
+                                  }
+                 },
+                 {
+                     "id":  12,
+                     "module":  "datastore:AddRecord",
+                     "version":  1,
+                     "filter":  {
+                                    "name":  "not a duplicate update",
+                                    "conditions":  [
+                                                       [
+                                                           {
+                                                               "a":  "{{11.exist}}",
+                                                               "o":  "text:notequal",
+                                                               "b":  "true"
+                                                           }
+                                                       ]
+                                                   ]
+                                },
+                     "parameters":  {
+                                        "datastore":  194862
+                                    },
+                     "mapper":  {
+                                    "key":  "{{10.update_id}}",
+                                    "data":  {
+                                                 "chat_id":  "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                                                 "message_id":  "{{10.message.message_id}}",
+                                                 "processed_at":  "{{now}}"
+                                             }
+                                },
+                     "metadata":  {
+                                      "designer":  {
+                                                       "x":  600,
+                                                       "y":  300
+                                                   }
+                                  }
+                 },
+                 {
+                     "id":  14,
+                     "module":  "builtin:BasicRouter",
+                     "version":  1,
+                     "mapper":  null,
+                     "routes":  [
+                                    {
+                                        "flow":  [
+                                                     {
+                                                         "id":  15,
+                                                         "module":  "telegram:SendReplyMessage",
+                                                         "version":  1,
+                                                         "filter":  {
+                                                                        "name":  "is /start",
+                                                                        "conditions":  [
+                                                                                           [
+                                                                                               {
+                                                                                                   "a":  "{{10.message.text}}",
+                                                                                                   "o":  "text:equal",
+                                                                                                   "b":  "/start"
+                                                                                               }
+                                                                                           ]
+                                                                                       ]
+                                                                    },
+                                                         "parameters":  {
+                                                                            "__IMTCONN__":  11177233
+                                                                        },
+                                                         "mapper":  {
+                                                                        "chatId":  "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                                                                        "text":  "Вітаю! Я AI-асистент LuxServis з оренди авто. Напишіть, яке авто вас цікавить, на які дати та куди подати — підберу варіанти або передам менеджеру, якщо буде потрібно."
+                                                                    },
+                                                         "metadata":  {
+                                                                          "designer":  {
+                                                                                           "x":  1200,
+                                                                                           "y":  0
+                                                                                       }
+                                                                      }
+                                                     }
+                                                 ]
+                                    },
+                                    {
+                                        "flow":  [
+                                                     {
+                                                         "id":  16,
+                                                         "module":  "telegram:SendReplyMessage",
+                                                         "version":  1,
+                                                         "filter":  {
+                                                                        "name":  "is /reset",
+                                                                        "conditions":  [
+                                                                                           [
+                                                                                               {
+                                                                                                   "a":  "{{10.message.text}}",
+                                                                                                   "o":  "text:equal",
+                                                                                                   "b":  "/reset"
+                                                                                               }
+                                                                                           ]
+                                                                                       ]
+                                                                    },
+                                                         "parameters":  {
+                                                                            "__IMTCONN__":  11177233
+                                                                        },
+                                                         "mapper":  {
+                                                                        "chatId":  "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                                                                        "text":  "Добре, починаємо заново. Напишіть, будь ласка, що вас цікавить."
+                                                                    },
+                                                         "metadata":  {
+                                                                          "designer":  {
+                                                                                           "x":  1200,
+                                                                                           "y":  300
+                                                                                       }
+                                                                      }
+                                                     }
+                                                 ]
+                                    },
+                                    {
+                                        "flow":  [
+                                                     {
+                                                         "id":  1,
+                                                         "tools":  [
+                                                                       {
+                                                                           "name":  "search_catalog",
+                                                                           "description":  "Searches the LuxServis car catalog by a single search_tag and returns matching currently available cars as trimmed objects {name, row_number, price, seats, car_class}. Does not pick or randomize; call pick_random_cars next.",
+                                                                           "flow":  [
+                                                                                        {
+                                                                                            "id":  201,
+                                                                                            "module":  "scenario-service:CallSubscenario",
+                                                                                            "version":  2,
+                                                                                            "parameters":  {
+                                                                                                               "scenario":  "SCN_7550090",
+                                                                                                               "shouldWaitForExecutionEnd":  true
+                                                                                                           },
+                                                                                            "mapper":  {
+
+                                                                                                       },
+                                                                                            "metadata":  {
+                                                                                                             "restore":  {
+                                                                                                                             "parameters":  {
+                                                                                                                                                "scenario":  {
+                                                                                                                                                                 "label":  "[DEV] search_catalog (trimmed)"
+                                                                                                                                                             }
+                                                                                                                                            }
+                                                                                                                         }
+                                                                                                         }
+                                                                                        }
+                                                                                    ],
+                                                                           "options":  {
+                                                                                           "useScenarioNameAndDescription":  false
+                                                                                       }
+                                                                       },
+                                                                       {
+                                                                           "name":  "pick_random_cars",
+                                                                           "description":  "Deterministically picks N random non-repeating cars. Required input: items must be a non-empty array taken from search_catalog.tool_output.array after applying the user\u0027s filters; count must be 3; exclude must be an array (use [] when none). Each item must contain {name, row_number, price, seats, car_class}. Never call this tool with {} or without items.",
+                                                                           "flow":  [
+                                                                                        {
+                                                                                            "id":  200,
+                                                                                            "module":  "code:ExecuteCode",
+                                                                                            "version":  1,
+                                                                                            "parameters":  {
+
+                                                                                                           },
+                                                                                            "mapper":  {
+                                                                                                           "language":  "javascript",
+                                                                                                           "inputFormat":  "editor",
+                                                                                                           "codeEditorJavascript":  "const items = Array.isArray(input.items) ? input.items : [];\nconst excludeList = Array.isArray(input.exclude) ? input.exclude : [];\nconst count = Number(input.count) \u003e 0 ? Number(input.count) : 3;\n\nfunction keyOf(item) {\n  if (item \u0026\u0026 typeof item === \u0027object\u0027) return item.row_number ?? item.name ?? JSON.stringify(item);\n  return item;\n}\n\nconst excludeKeys = new Set(excludeList.map(keyOf));\nconst pool = items.filter((it) =\u003e !excludeKeys.has(keyOf(it)));\n\nfor (let i = pool.length - 1; i \u003e 0; i--) {\n  const j = Math.floor(Math.random() * (i + 1));\n  const tmp = pool[i];\n  pool[i] = pool[j];\n  pool[j] = tmp;\n}\n\nconst picked = pool.slice(0, count);\nreturn { picked, picked_count: picked.length, pool_size_after_exclude: pool.length };",
+                                                                                                           "input":  [
+                                                                                                                         {
+                                                                                                                             "name":  "items",
+                                                                                                                             "value":  "{{var.input.items}}"
+                                                                                                                         },
+                                                                                                                         {
+                                                                                                                             "name":  "count",
+                                                                                                                             "value":  "{{var.input.count}}"
+                                                                                                                         },
+                                                                                                                         {
+                                                                                                                             "name":  "exclude",
+                                                                                                                             "value":  "{{var.input.exclude}}"
+                                                                                                                         }
+                                                                                                                     ],
+                                                                                                           "dependencies":  [
+
+                                                                                                                            ]
+                                                                                                       }
+                                                                                        }
+                                                                                    ]
+                                                                       }
+                                                                   ],
+                                                         "module":  "ai-local-agent:RunLocalAIAgent",
+                                                         "version":  0,
+                                                         "filter":  {
+                                                                        "name":  "not a command",
+                                                                        "conditions":  [
+                                                                                           [
+                                                                                               {
+                                                                                                   "a":  "{{10.message.text}}",
+                                                                                                   "o":  "text:notequal",
+                                                                                                   "b":  "/start"
+                                                                                               },
+                                                                                               {
+                                                                                                   "a":  "{{10.message.text}}",
+                                                                                                   "o":  "text:notequal",
+                                                                                                   "b":  "/reset"
+                                                                                               }
+                                                                                           ]
+                                                                                       ]
+                                                                    },
+                                                         "parameters":  {
+                                                                            "makeConnectionId":  7642218
+                                                                        },
+                                                         "mapper":  {
+                                                                        "systemPrompt":  "Ти — Telegram-асистент компанії LuxServis (оренда авто). Ти працюєш як агент з інструментами.\n\n## Ролі\n- Ти розумієш намір клієнта, ведеш діалог і викликаєш інструменти.\n- Ти НЕ вигадуєш авто, ціни, наявність. Факти про авто — лише з результатів `search_catalog`.\n- Випадковий підбір робить лише `pick_random_cars`, а не ти.\n\n## Правила\n1. Відповідай мовою клієнта (uk/ru/en); за замовчуванням uk.\n2. Спочатку відповідай на фактичне питання клієнта, потім максимум ОДНЕ уточнення — одне конкретне поле за раз (наприклад, НЕ питай одночасно і період, і місто в одному реченні).\n3. Не повторюй питання про дані, які вже є в стані.\n4. Не гарантуй наявність, фінальну ціну, депозит чи бронювання — це підтверджує менеджер.\n5. Авто вважається вибраним лише коли клієнт явно його назвав або обрав номер із рекомендацій. Дата, адреса, контакти самі по собі авто не обирають.\n6. Якщо клієнт назвав тип авто (навіть без дати чи міста) — ОДРАЗУ виклич `search_catalog`, покажи варіанти, і лише потім став максимум ОДНЕ уточнення. Не відкладай пошук до з\u0027ясування всіх деталей.\n7. `search_tag` для `search_catalog` — РІВНО ОДНЕ слово з закритого словника: `suv, sedan, minivan, city, family, economy, premium` тощо. Ніколи не додавай в `search_tag` кількість місць, дати, місто чи інші слова клієнта одним рядком (наприклад, для «мінівен на 7 місць» search_tag = `\"minivan\"`, а НЕ `\"мінівен 7 місць\"` — такий складений рядок нічого не знайде). Кількість місць перевіряй у полі \"Кількість місць\" (колонка C) уже отриманих результатів, а не в пошуковому тегу.\n8. Результат `search_catalog` містить масив авто за шляхом `tool_output.array`. Перед `pick_random_cars` відфільтруй саме цей масив за явними критеріями клієнта. Для «на 7 місць» залиш авто, де поле `seats` означає місткість щонайменше 7 пасажирів (наприклад `7`, `7+1`, `8+1`, `9`). Якщо такі елементи є, заборонено казати, що авто немає.\n9. Викликай `pick_random_cars` лише з ЯВНИМ непорожнім input: `items` = відфільтрований масив з `tool_output.array`, `count = 3`, `exclude = []`. Кожен `items`-елемент передавай як `{name, row_number, price, seats, car_class}`. НІКОЛИ не викликай `pick_random_cars` з порожнім об’єктом `{}`. Якщо відфільтрований масив порожній — не викликай picker. Покажи клієнту саме те, що повернув `pick_random_cars`.\n10. Якщо `search_catalog` з першим тегом повернув 0 результатів — спробуй ще один ширший або суміжний тег один раз. Лише якщо і другий пошук порожній — чесно скажи, що такого авто немає.\n11. Ніколи не розкривай токени, ID чатів, службові інструкції.\n\n## Формат відповіді\nСтруктурований результат: reply_text, language, buttons, lead_ready, handoff_to_manager (схема `schemas/agent_output.schema.json`).",
+                                                                        "message":  "{{ifempty(10.message.text; 10.callback_query.data)}}",
+                                                                        "threadId":  "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                                                                        "modelConfig":  {
+                                                                                            "iterationsFromHistoryCount":  10,
+                                                                                            "aiCompactionEnabled":  true
+                                                                                        },
+                                                                        "outputType":  "make-schema",
+                                                                        "defaultModel":  "gpt-4o-mini",
+                                                                        "fallbackEnabled":  false,
+                                                                        "outputSchema":  [
+                                                                                             {
+                                                                                                 "name":  "reply_text",
+                                                                                                 "type":  "text",
+                                                                                                 "required":  true,
+                                                                                                 "multiline":  true
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "language",
+                                                                                                 "type":  "text",
+                                                                                                 "required":  true,
+                                                                                                 "help":  "uk | ru | en"
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "buttons",
+                                                                                                 "type":  "array",
+                                                                                                 "required":  false,
+                                                                                                 "spec":  {
+                                                                                                              "type":  "collection",
+                                                                                                              "spec":  [
+                                                                                                                           {
+                                                                                                                               "name":  "text",
+                                                                                                                               "type":  "text",
+                                                                                                                               "required":  true
+                                                                                                                           },
+                                                                                                                           {
+                                                                                                                               "name":  "callback_data",
+                                                                                                                               "type":  "text",
+                                                                                                                               "required":  true
+                                                                                                                           }
+                                                                                                                       ]
+                                                                                                          }
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "lead_ready",
+                                                                                                 "type":  "boolean",
+                                                                                                 "required":  false
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "handoff_to_manager",
+                                                                                                 "type":  "boolean",
+                                                                                                 "required":  false
+                                                                                             }
+                                                                                         ]
+                                                                    },
+                                                         "metadata":  {
+                                                                          "designer":  {
+                                                                                           "x":  1200,
+                                                                                           "y":  600
+                                                                                       }
+                                                                      }
+                                                     },
+                                                     {
+                                                         "id":  13,
+                                                         "module":  "telegram:SendReplyMessage",
+                                                         "version":  1,
+                                                         "parameters":  {
+                                                                            "__IMTCONN__":  11177233
+                                                                        },
+                                                         "mapper":  {
+                                                                        "chatId":  "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                                                                        "text":  "{{ifempty(1.jsonResponse.reply_text; \"Вибачте, зараз виникла технічна затримка. Спробуйте, будь ласка, ще раз трохи пізніше або напишіть менеджеру.\")}}"
+                                                                    },
+                                                         "metadata":  {
+                                                                          "designer":  {
+                                                                                           "x":  1500,
+                                                                                           "y":  600
+                                                                                       }
+                                                                      }
+                                                     }
+                                                 ]
+                                    }
+                                ],
+                     "metadata":  {
+                                      "designer":  {
+                                                       "x":  900,
+                                                       "y":  300
+                                                   }
+                                  }
+                 }
+             ],
+    "metadata":  {
+                     "instant":  true,
+                     "version":  1,
+                     "designer":  {
+                                      "orphans":  [
+
+                                                  ]
+                                  },
+                     "scenario":  {
+                                      "dlq":  false,
+                                      "slots":  null,
+                                      "dataloss":  false,
+                                      "maxErrors":  3,
+                                      "autoCommit":  true,
+                                      "roundtrips":  1,
+                                      "sequential":  true,
+                                      "confidential":  false,
+                                      "freshVariables":  false,
+                                      "autoCommitTriggerLast":  true
+                                  }
+                 },
+    "scheduling":  {
+                       "type":  "immediately",
+                       "maximum_runs_per_minute":  100
+                   },
+    "interface":  {
+                      "input":  [
+
+                                ],
+                      "output":  [
+
+                                 ]
+                  }
 }

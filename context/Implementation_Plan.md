@@ -72,7 +72,7 @@
 
 ## Етап 3 — `SearchCars` (`search_catalog`) і кнопки вибору авто
 
-**Статус: заплановано, розвідку виконано 2026-09-22, білд ще не почато ("чистий аркуш" — окрема сесія).**
+**Статус: `search_catalog` + `pick_random_cars` задеплоєно й живі в сценарії 7506207 (2026-09-22). Кнопки вибору й GetCarDetails — ще ні.**
 
 ### Каталог (розвідано через `google-sheets:listSheets`/`getSheetContent`)
 
@@ -83,19 +83,76 @@
 - Google-з'єднання: reuse `7641895` ("Test form", той самий Google-акаунт, що й у legacy-каталозі) — не створювати нове.
 - Референс робочого `google-sheets:filterRows`/`getSheetContent` мапера — сценарій `5861547` ("Google sheet", інший проєкт команди, але той самий app/connection pattern).
 
-### Механізм tools — важлива знахідка
+### Механізм tools — розв'язано (2026-09-22)
 
-- `tools_create`/`tools_update`/`tools_get` (Make MCP) створюють Make "Tool" — але **кожен Tool огортає РІВНО один модуль**, не multi-step flow.
-- `search_catalog` потребує 2 кроки: `google-sheets:filterRows` (пошук за тегом з колонки O + статус з колонки K) → **`code:ExecuteCode`** (нативний Make Code-модуль, назва підтверджена через grep `make/reference/LEGACY_DEV_Telegram_Assistent.blueprint.json` — легасі "Code #56") для Fisher–Yates без повторів.
-- **Відкрите питання, яке потрібно перевірити першим ділом у наступній сесії:** чи можна прив'язати до `RunLocalAIAgent.tools[]` повноцінний Scenario (кілька модулів + `scenarios_set-interface` для input/output), а не лише одномодульний `tools_create`-Tool. Це відповість на відкрите питання §6 п.3 `context/Agent_Design.md`.
-- Діагностичний Tool `7549222` (`[DIAG] Get header + sample row from Авто LuxServis`) лишився в команді Make — використати для подальшої розвідки або видалити вручну в UI (delete-tool в MCP немає).
+`RunLocalAIAgent.tools[]` приймає **inline-визначення**, кожне РІВНО з одним модулем:
 
-### Чек-лист білду (після відповіді на відкрите питання вище)
+```json
+{
+  "tools": [
+    {
+      "name": "search_catalog",
+      "description": "...",
+      "flow": [{ "id": 100, "module": "google-sheets:filterRows", "version": 2, "parameters": {...}, "mapper": {...} }]
+    }
+  ]
+}
+```
 
-- [ ] Визначитись з механізмом attachment (Tool vs Scenario+interface) — заблокує решту пунктів.
-- [ ] Google Sheets `filterRows` (тег з колонки O, статус з колонки K = "Активно на сайті") → `code:ExecuteCode` — портувати `make/modules/random_car_selector.js` (Fisher–Yates без повторів, виключення попередніх при "інші варіанти", згідно `config/car_selection.json`).
-- [ ] Код генерує inline-кнопки (`choice_1..3`, `other_options`) і повертає точний список моделей; агент пише лише один вступний рядок — текст і кнопки не повинні розходитись (legacy вимога, розділ 6.1 архітектурного документа).
-- [ ] Підключити `search_catalog` як tool агента (`RunLocalAIAgent.tools[]` на сценарії 7506207).
+Ключові правила (підтверджено живими помилками платформи, не здогадками):
+
+- **Без обгортки.** НЕ додавати `scenario-service:StartSubscenario`/`ReturnData`/`BasicAggregator` вручну — Make додає їх автоматично. Спроба додати дає: `"tool 'X' of AI Agent module [1] contains N modules... must contain exactly one module"`.
+- **Динамічні входи** — просто `{{var.input.ім'я_поля}}` у mapper'і модуля; окремого поля `inputs`/`interface` для inline tool не існує (`must NOT have additional properties`, перевірено).
+- **Багатокрокові tools не підтримуються inline.** Платформа прямо каже: "Move the extra modules into a separate scenario and call it as a scenario tool." Формат посилання на "scenario tool" ще НЕ підтверджено — `{"id": N}` і `{"scenarioId": N}` обидва відхилені (`should NOT have additional properties`). Не актуально для search_catalog/pick_random_cars (обидва вклались в 1 модуль), але знадобиться для майбутніх багатокрокових tools (напр. `submit_lead` з валідацією + записом + сповіщенням).
+- `google-sheets:filterRows` фільтр: `"filter": [[{"a": "<колонка, напр. O>", "o": "<оператор>", "b": "<значення>"}]]` (зовнішній масив = OR, внутрішній = AND). Повний перелік операторів (з `validate_module_configuration`): `exist, notexist, text:equal(:ci), text:notequal(:ci), text:contain(:ci), text:notcontain(:ci), text:startwith(:ci), text:notstartwith(:ci), text:endwith(:ci), text:notendwith(:ci), text:pattern(:ci), text:notpattern(:ci), number:*, date:*, time:*, semver:*, array:*, boolean:equal, boolean:notequal`. Для пошуку по тегах використано `text:contain:ci`.
+- Побічний продукт розвідки: 2 "осиротілі" standalone Tools через `tools_create` (id `7549633` search_catalog, `7549642` pick_random_cars) — НЕ використовуються (inline-версії їх замінили), можна видалити вручну в Make UI. Діагностичний Tool `7549222` — так само.
+
+### Реалізовано (2026-09-22)
+
+- [x] `search_catalog` (`google-sheets:filterRows`, тег з колонки O, статус з колонки K = "актив") — inline tool на сценарії 7506207. Живий тест `search_tag="minivan"` → 16 коректних авто.
+- [x] `pick_random_cars` (`code:ExecuteCode`, Fisher–Yates, `items`/`count`/`exclude`) — inline tool. Живий тест → 3 випадкові унікальні авто. **Нюанс:** `picked[]` містить JSON-рядки, не об'єкти (Code-модуль серіалізує масив без явної схеми) — LLM зазвичай парсить нормально, вдосконалити пізніше за потреби.
+- [x] Системний промпт (`prompts/agent/system.md`) оновлено з реальною інструкцією виклику `search_catalog` → `pick_random_cars`, синхронізовано з live.
+
+### Знайдений і виправлений live-баг: hallucinated unavailability (2026-09-22)
+
+Перший ручний тест ("Мені потрібен позашляховик" → бот лише перепитав період+місто, без пошуку; потім "потрібен мінівен на 7 місць" → бот відповів "На жаль, наразі немає доступних мінівенів", хоча в каталозі 16 активних мінівенів, кілька з тегом `7seats`/`7місць`) відтворив саме той клас бага, заради якого затівався весь перепис (легасі-аудит: hallucinated non-availability).
+
+Діагностика: `executions_list` показав 7 операцій на цьому виконанні (5 базових + 2 — тобто `search_catalog`/`pick_random_cars` РЕАЛЬНО викликались), а прямий повторний виклик каталогу тим самим фільтром (`search_tag="minivan"`) через "осиротілий" standalone Tool `7549633` підтвердив 16 живих збігів — отже дані/платформа в порядку. `executions_get-detail` для цього сценарію (на відміну від standalone Tool) не віддає per-module I/O через доступний MCP (повертає лише `{"status":"SUCCESS"}`) — точний аргумент, який модель передала в `search_tag`, лишився непідтвердженим напряму. Найімовірніша причина: модель зібрала складений рядок на кшталт `"мінівен 7 місць"` замість одного тега `"minivan"` зі словника — `text:contain:ci` на такий рядок нічого не знайде.
+
+Виправлення (системний промпт, `prompts/agent/system.md` + `mapper.systemPrompt` синхронізовано в живому сценарії):
+- Правило 6: шукати ОДРАЗУ, як тільки клієнт назвав тип авто, не відкладаючи до з'ясування дати/міста (SUV-запит взагалі не викликав search_catalog).
+- Правило 7 (нове): `search_tag` — рівно одне слово зі словника, ніколи не складений рядок з кількістю місць/датою/містом; кількість місць перевіряти постфактум у полі C результатів.
+- Правило 9 (нове): якщо перший тег дав 0 результатів — спробувати ще один ширший/суміжний тег, перш ніж чесно казати "немає".
+- Правило 2 уточнено: одне конкретне уточнення за раз, не два в одному реченні (SUV-відповідь питала і період, і місто одночасно).
+
+**Потрібен повторний ручний тест** тим самим запитом ("потрібен мінівен на 7 місць"), щоб підтвердити фікс.
+
+### Другий знайдений live-баг того самого тесту: RateLimitError через занадто великий tool output (2026-09-22)
+
+Власник надіслав скріншот Make Reasoning-панелі для повторного тесту (той самий запит). Вона показала справжню причину: `search_catalog` (Google Sheets - Search Rows) повернув **~57.8k з 128k токенів в одному tool-виклику** ("Large output — ~45% of context"), і після наступного кроку агент впав з **`RateLimitError`**. Причина не в тезі пошуку (як я спершу припустив), а в тому, що `google-sheets:filterRows` повертає ПОВНІ сирі рядки (всі 22 колонки, включно з величезними текстовими полями колонок M/N/O — джерело/синоніми/теги, по кілька сотень символів кожна) для КОЖНОГО збігу (16 рядків для "minivan"). Ця сира відповідь потрапляє в контекст агента ще ДО того, як модель встигає її обрізати для `pick_random_cars` — тобто обрізання на рівні промпту (правило 8) не рятує, бо роздуття відбувається на самому виклику `search_catalog`.
+
+**Швидке пом'якшення (задеплоєно):** `limit` у `search_catalog` знижено з `500` до `8` — обмежує максимальну кількість сирих рядків, які потрапляють у контекст, незалежно від популярності тега.
+
+**Належне рішення (знайдено, ще НЕ реалізовано):** `google-sheets:filterRows` не підтримує вибір колонок (перевірено через `app-module_get` — єдині параметри: `__IMTCONN__`, `valueRenderOption`, `dateTimeRenderOption`, `limit`; жодного "columns"/"fields"). Отже обрізати треба ДРУГИМ модулем (`code:ExecuteCode`), а це знову впирається в правило "рівно один модуль на inline tool". Розв'язання знайдено: модуль **`scenario-service:RunScenario`** ("Run a Scenario") — офіційно позначений `usage: "tool"` в `app-modules_list` (`{"name":"RunScenario","label":"Run a Scenario"}`), тобто саме те, на що натякала платформа фразою "call it as a scenario tool". Параметри модуля: `parameters.scenario` (обраний сценарій; має декларований Input Interface — Make динамічно підтягує його поля через `rpc://GetInputInterface` і виставляє їх як mappable `expect`-поля), `parameters.retryPolicy` (retries/delay), вивід — `executionId` (плюс, ймовірно, вихідні поля декларованого Output Interface цільового сценарію — не перевірено наживо).
+
+**Статус (2026-09-23): ✅ scenario tool підключено вручну через Make UI та синхронізовано локально.**
+
+Зроблено:
+1. Створено окремий повноцінний Scenario `7550090` ("[DEV] search_catalog (trimmed)"): `scenario-service:StartSubscenario` (Input Interface `search_tag`) → `google-sheets:filterRows` (той самий фільтр тег+статус, `limit: 30`) → `builtin:BasicAggregator` з РУЧНИМ мапером окремих полів (НЕ ціла бандла) → `scenario-service:ReturnData`. Ключове відкриття: `builtin:BasicAggregator`'s mapper можна заповнити конкретними полями замість `{"bundle": "{{`2`}}"}` (весь рядок) — напр. `{"name": "{{2.`0`}}", "row_number": "{{2.__ROW_NUMBER__}}", "price": "{{2.`5`}}", "seats": "{{2.`2`}}", "car_class": "{{2.`1`}}"}` (номер модуля і номер колонки в бектіках). Це прибирає величезні колонки M/N/O (джерело/синоніми/теги) з виводу.
+2. Живий тест (`scenarios_run`, `search_tag="minivan"`) підтвердив: 16 авто, кожне лише `{name, price, seats, car_class, row_number}` — на порядки менше за сирі 22-колонкові рядки.
+3. Спроба підключити це через `scenario-service:RunScenario` (єдиний модуль, `parameters.scenario`) провалилась ДВІЧІ з різних API-шляхів з тією самою першопричиною: `validate_module_configuration` → `Failed to resolve remote resource rpc://GetScenarios... Module common data are not properly configured`; окрема спроба `scenarios_create` мінімального тестового сценарію з одним модулем `scenario-service:RunScenario` (навіть без мапера, лише `parameters.scenario`) → `MakeApiError: Internal Server Error` (двічі, з різною конфігурацією мапера). Модуль також позначений `"public": false` в `app-module_get`. Висновок: цей модуль, схоже, вимагає провіжн, який робить лише Design-редактор Make (в UI), і недоступний через API створення/валідації в цьому середовищі. Далі гадати проти живих ресурсів не варто (за правилом сесії — не експериментувати наосліп проти live).
+
+**Фінальна UI-конфігурація:** tool має точну назву `search_catalog`, модуль `scenario-service:CallSubscenario` (UI: `Scenarios → Call a scenario`), `parameters.scenario = "SCN_7550090"`, `shouldWaitForExecutionEnd = true`, automatic tool name/description вимкнено. Старий inline `google-sheets:filterRows` tool видалено, дублів немає.
+
+Живий Telegram-тест 2026-09-23 підтвердив: `search_catalog` отримав `data_search_tag = "minivan"` і повернув обрізаний `tool_output.array` з реальними авто, включно з 7-місними. Виявлений наступний окремий баг: `pick_random_cars` був викликаний з `{}`. System prompt і опис picker-а виправлено: агент повинен передавати явний непорожній `items = search_catalog.tool_output.array` після фільтрації, `count = 3`, `exclude = []`.
+
+**Виправлення попереднього висновку:** `scenario-service:RunScenario` дійсно заблокований через API (див. вище), АЛЕ `scenario-service:CallSubscenario` — окремий, робочий модуль з тим самим призначенням ("виклик сценарію як tool"), і він НЕ має того самого бар'єру. Ключові деталі формату (бо це знадобиться знову): `parameters.scenario` — рядок з префіксом `"SCN_<id>"` (не голе число і не `{"id":...}`!), `parameters.shouldWaitForExecutionEnd: true`, `mapper: {}` (порожній — вхідні поля декларованого Input Interface цільового сценарію, схоже, підхоплюються автоматично без явного мапінгу в блюпринті — емпірично підтверджено робочим, механізм до кінця не досліджено). На рівні tool (сестринське поле до `name`/`description`/`flow`) додається `"options": {"useScenarioNameAndDescription": false}`. Ця конфігурація ставилась через Make MCP API (`scenarios_update`), НЕ вручну через UI — отже сам механізм API-доступний, просто назва модуля була вгадана неправильно спочатку.
+
+Ця сама механіка (`scenario-service:CallSubscenario` + trimmed sub-scenario) знадобиться пізніше для `submit_lead` (Етап 5) — і має бути так само доступна через API.
+
+### Залишилось
+
+- [ ] Кнопки вибору авто (`choice_1..3`, `other_options`) — зараз агент лише текстом описує підібрані авто; портувати логіку з `make/modules/car_media_buttons.js`/`config/car_selection.json` (`exclude_previous_on_alternative_request`).
 - [ ] Порівняти вибірку з `tests/fixtures/car_candidates.txt` на детермінізм і рівномірність розподілу (без повторів у межах однієї сесії).
 - [ ] `GetCarDetails` — окремий tool або розширення `search_catalog` з повними полями (ціна за терміни, застава, фото, `car_url`).
 

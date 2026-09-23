@@ -49,7 +49,8 @@
     "system_prompt": "prompts/agent/system.md"
   },
   "tools": [
-    { "name": "search_catalog", "status": "planned", "purpose": "Filter Google Sheets catalog by tags; return up to 3 random unique cars", "note": "Needs 2 steps (google-sheets:filterRows + code:ExecuteCode for Fisher-Yates) but Make's tools_create wraps exactly ONE module. Open question before building: can RunLocalAIAgent.tools[] reference a full multi-module Scenario with scenarios_set-interface, not just a single-module tools_create Tool? See context/Implementation_Plan.md Stage 3." },
+    { "name": "search_catalog", "status": "live_scenario_tool_2026-09-23", "purpose": "Scenario tool in main DEV scenario 7506207. Calls scenario 7550090 ([DEV] search_catalog (trimmed)) through scenario-service:CallSubscenario and returns only {name,row_number,price,seats,car_class} objects. The tool name remains exactly search_catalog; the former inline google-sheets:filterRows tool was removed." },
+    { "name": "pick_random_cars", "status": "live_2026-09-22", "purpose": "code:ExecuteCode Fisher-Yates pick from a trimmed candidate list; supports exclude[] for re-rolling 'other options'. Inline agent tool, called after search_catalog." },
     { "name": "get_dialog_state", "status": "planned", "purpose": "Read Data Store state for chat_id" },
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
