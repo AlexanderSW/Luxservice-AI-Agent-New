@@ -1,0 +1,185 @@
+{
+  "flow": [
+    {
+      "id": 10,
+      "mapper": {},
+      "module": "telegram:WatchUpdates",
+      "version": 1,
+      "metadata": { "designer": { "x": 0, "y": 400 } },
+      "parameters": { "__IMTHOOK__": 3767581 }
+    },
+    {
+      "id": 11,
+      "mapper": { "key": "{{10.update_id}}" },
+      "module": "datastore:ExistRecord",
+      "version": 1,
+      "metadata": { "designer": { "x": 300, "y": 400 } },
+      "parameters": { "datastore": 194862 }
+    },
+    {
+      "id": 12,
+      "filter": {
+        "name": "not a duplicate update",
+        "conditions": [[{ "a": "{{11.exist}}", "b": "true", "o": "text:notequal" }]]
+      },
+      "mapper": {
+        "key": "{{10.update_id}}",
+        "data": {
+          "chat_id": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+          "message_id": "{{10.message.message_id}}",
+          "processed_at": "{{now}}"
+        }
+      },
+      "module": "datastore:AddRecord",
+      "version": 1,
+      "metadata": { "designer": { "x": 600, "y": 400 } },
+      "parameters": { "datastore": 194862 }
+    },
+    {
+      "id": 14,
+      "mapper": null,
+      "module": "builtin:BasicRouter",
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 15,
+              "filter": { "name": "is /start", "conditions": [[{ "a": "{{10.message.text}}", "b": "/start", "o": "text:equal" }]] },
+              "mapper": {
+                "text": "Вітаю! Я AI-асистент LuxServis з оренди авто. Напишіть, яке авто вас цікавить, на які дати та куди подати — підберу варіанти або передам менеджеру, якщо буде потрібно.",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": { "designer": { "x": 1200, "y": 0 } },
+              "parameters": { "__IMTCONN__": 11177233 }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 31,
+              "filter": { "name": "is /reset", "conditions": [[{ "a": "{{10.message.text}}", "b": "/reset", "o": "text:equal" }]] },
+              "mapper": { "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}", "data": { "epoch": "{{now}}" }, "overwrite": true },
+              "module": "datastore:AddRecord",
+              "version": 1,
+              "metadata": { "designer": { "x": 1200, "y": 300 } },
+              "parameters": { "datastore": 195309 }
+            },
+            {
+              "id": 16,
+              "mapper": {
+                "text": "Добре, починаємо заново. Напишіть, будь ласка, що вас цікавить.",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": { "designer": { "x": 1500, "y": 300 } },
+              "parameters": { "__IMTCONN__": 11177233 }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 30,
+              "filter": {
+                "name": "not a command",
+                "conditions": [[
+                  { "a": "{{10.message.text}}", "b": "/start", "o": "text:notequal" },
+                  { "a": "{{10.message.text}}", "b": "/reset", "o": "text:notequal" }
+                ]]
+              },
+              "mapper": { "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}", "returnWrapped": false },
+              "module": "datastore:GetRecord",
+              "version": 1,
+              "metadata": { "designer": { "x": 1200, "y": 600 } },
+              "parameters": { "datastore": 195309 }
+            },
+            {
+              "id": 1,
+              "tools": [
+                {
+                  "flow": [
+                    {
+                      "id": 201,
+                      "mapper": {},
+                      "module": "scenario-service:CallSubscenario",
+                      "version": 2,
+                      "metadata": {
+                        "restore": { "parameters": { "scenario": { "label": "[DEV] search_catalog (trimmed)" } } },
+                        "designer": { "x": 1800, "y": 850 },
+                        "interface": [{ "help": "", "name": "tool_output", "type": "dynamicCollection", "label": "", "default": "", "required": false }],
+                        "parameters": [
+                          { "name": "scenario", "type": "scenario", "label": "Scenario", "required": true },
+                          { "name": "shouldWaitForExecutionEnd", "type": "boolean", "label": "Wait for the scenario to finish", "required": true }
+                        ],
+                        "setupValidation": { "result": { "valid": true, "fields": [] }, "version": 1, "configuration": "5714166f710be63e" }
+                      },
+                      "parameters": { "scenario": "SCN_7550090", "shouldWaitForExecutionEnd": true }
+                    }
+                  ],
+                  "name": "search_catalog",
+                  "options": { "useScenarioNameAndDescription": false },
+                  "description": "Searches the LuxServis catalog and returns already RANDOMLY PICKED, currently available cars as trimmed objects {name, row_number, price, seats, car_class} in tool_output.picked (plus tool_output.picked_count). Inputs: search_tag (required, one word), min_seats (optional number), count (optional, default 3), exclude (optional array of row_number to skip). Does the filtering AND random pick server-side - do not call any other tool after this one."
+                }
+              ],
+              "filter": {
+                "name": "not a command",
+                "conditions": [[
+                  { "a": "{{10.message.text}}", "b": "/start", "o": "text:notequal" },
+                  { "a": "{{10.message.text}}", "b": "/reset", "o": "text:notequal" }
+                ]]
+              },
+              "mapper": {
+                "files": [],
+                "message": "{{ifempty(10.message.text; 10.callback_query.data)}}",
+                "threadId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}-{{ifempty(30.epoch; \"0\")}}",
+                "outputType": "make-schema",
+                "tokenLimit": "50",
+                "modelConfig": { "timeout": "", "recursionLimit": "300", "aiCompactionEnabled": true, "iterationsFromHistoryCount": "10" },
+                "defaultModel": "gpt-4o-mini",
+                "outputSchema": [
+                  { "help": "", "name": "reply_text", "type": "text", "label": "", "required": true, "multiline": true },
+                  { "help": "uk | ru | en", "name": "language", "type": "text", "label": "", "required": true },
+                  { "help": "", "name": "buttons", "spec": { "spec": [{ "name": "text", "type": "text", "required": true }, { "name": "callback_data", "type": "text", "required": true }], "type": "collection" }, "type": "array", "label": "", "required": false },
+                  { "help": "", "name": "lead_ready", "type": "boolean", "label": "", "required": false },
+                  { "help": "", "name": "handoff_to_manager", "type": "boolean", "label": "", "required": false }
+                ],
+                "systemPrompt": "(see prompts/agent/system.md for current text — omitted here for brevity, unchanged by this backup)",
+                "promptCaching": "none",
+                "fallbackEnabled": false
+              },
+              "module": "ai-local-agent:RunLocalAIAgent",
+              "version": 0,
+              "metadata": { "note": "full expect/restore/parameters metadata omitted in this backup file for brevity; see live scenario export or prior backups for the exact block" },
+              "parameters": { "makeConnectionId": 7642218 }
+            },
+            {
+              "id": 13,
+              "mapper": {
+                "text": "{{ifempty(1.jsonResponse.reply_text; \"Вибачте, зараз виникла технічна затримка. Спробуйте, будь ласка, ще раз трохи пізніше або напишіть менеджеру.\")}}",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": { "designer": { "x": 1800, "y": 600 } },
+              "parameters": { "__IMTCONN__": 11177233 }
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "metadata": { "designer": { "x": 900, "y": 400 } }
+    }
+  ],
+  "name": "[DEV] Luxservice AI Agent",
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "designer": { "orphans": [] },
+    "scenario": { "dlq": false, "slots": null, "dataloss": false, "maxErrors": 3, "autoCommit": true, "roundtrips": 1, "sequential": true, "confidential": false, "freshVariables": false, "autoCommitTriggerLast": true }
+  },
+  "scheduling": { "type": "immediately" }
+}
