@@ -243,12 +243,23 @@
 
 ## Етап 6 — FAQ/RAG і регресійне порівняння з legacy
 
-- [ ] `faq_lookup` (`GetRentalTerms` розширення або окремий tool) з жорстким правилом 18.1.
-- [ ] Явний regression-тест мови відповіді (18.3): uk/ru/en запит → відповідь тією ж мовою, на кожен реліз.
-- [ ] Прогнати `tests/fixtures/rag_evaluation_cases.json` (50 кейсів) на живому новому боті; порівняти pass rate із базовою лінією legacy (48% strict). Мета — суттєво вище, з особливим фокусом на категорії "Unsupported rules invented" і "Multilingual", де legacy провалився повністю.
-- [ ] Зафіксувати результат у `tests/results/` за зразком legacy.
+Повний дизайн: `context/Knowledge_Layer_Design.md` (2026-09-24).
 
-**Definition of Done:** pass rate задокументований і вищий за 48%; жоден кейс категорії "вигадана політика компанії" не провалений.
+**Рішення власника (2026-09-24):** цей етап виконується **першим після паузи** на живе тестування, раніше за Етапи 4–5; FAQ-таблиця і vector store — **нові окремі** (не legacy); тексти FAQ і перегляд `Unanswered` затверджує власник.
+
+- [ ] FAQ-таблиця з колонками `id | type (answer/guidance) | question | aliases | answer | action | topic | active | updated_at | file_id`; стартовий вміст — legacy FAQ + виправлення зі звіту 2026-09-17.
+- [ ] `[DEV] FAQ Sync`: як legacy `7440290`, але видаляє старий файл за `file_id` перед завантаженням нового і прибирає `active = no`.
+- [ ] `[DEV] faq_lookup` (scenario tool через `CallSubscenario`): `searchVectorStore` → код визначає `match: exact/hint/none` за порогами → `ReturnData` лише з потрібними полями. Пороги — з розподілу score на `rag_evaluation_cases.json`, записати в `config/agent_config.json`.
+- [ ] Записи `type: guidance` (скарга, ДТП, події/весілля, продовження, довгострокова оренда) — замість intent-модулів промпту.
+- [ ] `answer_source` у вихідній схемі (разом із деплоєм tool, точкова зміна `outputSchema`) + детермінований запис `unknown` у вкладку `Unanswered` (`onerror: Ignore`).
+- [ ] Промпт: правило «офіційні факти компанії — тільки з `faq_lookup`» (18.1) + поведінка для `exact`/`hint`/`none`/`guidance`/`action` (дизайн §6).
+- [ ] FAQ-кейси в `tests/fixtures/dialogue_regression_cases.md` (усі провали legacy) і `faq_lookup` у дзеркальному harness `7560795`.
+- [ ] Явний regression-тест мови відповіді (18.3): uk/ru запит → відповідь тією ж мовою, на кожен реліз (en — коли дійде черга).
+- [ ] Прогнати `tests/fixtures/rag_evaluation_cases.json` (50 кейсів) на живому новому боті; порівняти з базовою лінією legacy (48% strict), фокус на "Unsupported rules invented" і "Multilingual".
+- [ ] Зафіксувати результат у `tests/results/` за зразком legacy.
+- [ ] Запустити щотижневий цикл: `Unanswered` → нові рядки FAQ → sync → повна регресія.
+
+**Definition of Done:** pass rate задокументований і вищий за 48%; жоден кейс категорії "вигадана політика компанії" не провалений; невідомі питання потрапляють у `Unanswered`, а не в здогадки моделі.
 
 ---
 

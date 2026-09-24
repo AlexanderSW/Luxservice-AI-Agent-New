@@ -35,7 +35,7 @@ Scenario must be `sequential: true` and use an instant Telegram webhook (see leg
 | `get_dialog_state` / `save_dialog_state` | Data Store get / merge-update by `chat_id` | legacy state fields (`schemas/dialog_state.schema.json`) |
 | `calculate_rental_quote` | Code | `rental_calculator.js`, `quote_builder.js`, `rental_period.js`, `period_parser.js` |
 | `submit_lead` | Sheets addRow + Telegram to manager; idempotency key = chat_id + car + period | `application_summary.js` |
-| `faq_lookup` | Knowledge files (AI Agents → Knowledge files) or Sheets FAQ | legacy RAG FAQ sync |
+| `faq_lookup` | FAQ sheet → vector store → scenario tool with deterministic match tiers (see `context/Knowledge_Layer_Design.md`) | legacy FAQ sheet + `[DEV] LuxServis FAQ Sync` (7440290) |
 
 Tools are built as separate scenarios with an input/output interface (or as modules attached directly to the agent — to be confirmed in the UI, see §6).
 

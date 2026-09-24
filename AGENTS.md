@@ -25,6 +25,7 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 - `schemas/agent_output.schema.json` — structured agent response.
 - `make/modules/*.js` — deterministic logic reused as tool code.
 - `context/Agent_Design.md` — design proposal.
+- `context/Knowledge_Layer_Design.md` — FAQ/RAG, situational guidance and the unknown-question improvement loop (Stage 6 design).
 - `context/Implementation_Plan.md` — staged build-out plan with concrete IDs, decisions and running notes; check this first before starting work on any stage.
 
 ## Make safety

@@ -61,6 +61,6 @@
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
     { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
-    { "name": "faq_lookup", "status": "planned", "purpose": "FAQ / knowledge-file retrieval" }
+    { "name": "faq_lookup", "status": "planned", "purpose": "Approved FAQ answers + situational guidance from a dedicated FAQ sheet synced to an OpenAI vector store; scenario tool via CallSubscenario; code-side match tiers exact/hint/none (thresholds TBD from rag_evaluation_cases.json). Design: context/Knowledge_Layer_Design.md" }
   ]
 }
