@@ -41,6 +41,15 @@
     "availability_field": "K (Статус наявності), sample value \"Активно на сайті\"",
     "note": "Tag vocabulary matches prompts/shared/parser.md's search_tags list."
   },
+  "faq": {
+    "spreadsheet_id": "1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI",
+    "spreadsheet_name": "FAQ LuxServis DEV",
+    "status": "created_2026-09-24",
+    "seed": "knowledge/faq_seed.csv",
+    "columns": { "A": "id", "B": "type (answer|guidance)", "C": "question", "D": "aliases", "E": "answer", "F": "action", "G": "topic", "H": "active", "I": "updated_at", "J": "file_id" },
+    "vector_store_id": null,
+    "note": "Dedicated DEV FAQ (owner decision 2026-09-24), NOT the legacy FAQ sheet. Same Drive folder/owner as the catalog, so Google connection 7641895 should see it (verify on first filterRows). Tab name came from CSV import -- read it via listSheets before wiring. Source of truth after creation is the sheet, not the seed CSV. Design: context/Knowledge_Layer_Design.md"
+  },
   "agent": {
     "module": "ai-local-agent:RunLocalAIAgent",
     "thread_id_source": "telegram chat.id",

@@ -248,6 +248,10 @@
 **Рішення власника (2026-09-24):** цей етап виконується **першим після паузи** на живе тестування, раніше за Етапи 4–5; FAQ-таблиця і vector store — **нові окремі** (не legacy); тексти FAQ і перегляд `Unanswered` затверджує власник.
 
 - [ ] FAQ-таблиця з колонками `id | type (answer/guidance) | question | aliases | answer | action | topic | active | updated_at | file_id`; стартовий вміст — legacy FAQ + виправлення зі звіту 2026-09-17.
+- [x] Стартовий вміст FAQ затверджено власником: `knowledge/faq_seed.csv` (2026-09-24, деталі — дизайн §7a).
+- [x] Створено окрему таблицю «FAQ LuxServis DEV» (`1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI`, та сама папка Drive і власник, що й каталог), 32 рядки з seed. ID — у `config/agent_config.json` (`faq`).
+- [ ] Створити новий окремий vector store (не legacy `LuxService_Store`), записати `vector_store_id` у `config/agent_config.json`.
+- [ ] Додати `deposit` (колонка V, індекс `21`) у вивід `search_catalog` (`7550090`, агрегатор id 3) — для правила застави (дизайн §6 п.5). Змінює Output сценарію, від якого залежить живий агент: після пуша перевірити виклик із `7506207` (AGENTS.md п.11).
 - [ ] `[DEV] FAQ Sync`: як legacy `7440290`, але видаляє старий файл за `file_id` перед завантаженням нового і прибирає `active = no`.
 - [ ] `[DEV] faq_lookup` (scenario tool через `CallSubscenario`): `searchVectorStore` → код визначає `match: exact/hint/none` за порогами → `ReturnData` лише з потрібними полями. Пороги — з розподілу score на `rag_evaluation_cases.json`, записати в `config/agent_config.json`.
 - [ ] Записи `type: guidance` (скарга, ДТП, події/весілля, продовження, довгострокова оренда) — замість intent-модулів промпту.
