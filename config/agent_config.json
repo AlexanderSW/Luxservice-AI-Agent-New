@@ -47,7 +47,11 @@
     "status": "created_2026-09-24",
     "seed": "knowledge/faq_seed.csv",
     "columns": { "A": "id", "B": "type (answer|guidance)", "C": "question", "D": "aliases", "E": "answer", "F": "action", "G": "topic", "H": "active", "I": "updated_at", "J": "file_id" },
-    "vector_store_id": null,
+    "sheet_tab": "Untitled",
+    "lookup_scenario_id": 7583978,
+    "matcher": "gpt-4o-mini via /v1/chat/completions over all active rows (not vector search; see design 3.4)",
+    "unused_vector_store_id": "vs_6ab54813727881919395a05afad8658a",
+    "unused_sync_scenario_id": 7583941,
     "note": "Dedicated DEV FAQ (owner decision 2026-09-24), NOT the legacy FAQ sheet. Same Drive folder/owner as the catalog, so Google connection 7641895 should see it (verify on first filterRows). Tab name came from CSV import -- read it via listSheets before wiring. Source of truth after creation is the sheet, not the seed CSV. Design: context/Knowledge_Layer_Design.md"
   },
   "agent": {
@@ -70,6 +74,6 @@
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
     { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
-    { "name": "faq_lookup", "status": "planned", "purpose": "Approved FAQ answers + situational guidance from a dedicated FAQ sheet synced to an OpenAI vector store; scenario tool via CallSubscenario; code-side match tiers exact/hint/none (thresholds TBD from rag_evaluation_cases.json). Design: context/Knowledge_Layer_Design.md" }
+    { "name": "faq_lookup", "status": "scenario_built_not_wired_2026-09-24", "purpose": "Scenario 7583978: small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet; match found|none. Not yet attached to the agent (next: harness 7560795 first). Design: context/Knowledge_Layer_Design.md" }
   ]
 }

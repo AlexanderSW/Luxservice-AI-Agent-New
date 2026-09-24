@@ -1,0 +1,220 @@
+{
+  "name": "[DEV] faq_lookup",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "scenario-service:StartSubscenario",
+      "version": 2,
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "interface": [
+          {
+            "name": "query",
+            "type": "text",
+            "required": true,
+            "description": "The client's question about company rules/conditions, rephrased as one short standalone question in Ukrainian (e.g. 'Чи можна виїхати за кордон?'). Include context from earlier turns if the message alone is ambiguous (e.g. 'А пробіг?' -> 'Який ліміт пробігу?')."
+          },
+          {
+            "name": "language",
+            "type": "text",
+            "required": false,
+            "description": "Client language code: uk, ru or en (same as the agent's language field). For ru the approved Russian answer is returned."
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": 7641895
+      },
+      "mapper": {
+        "from": "share",
+        "spreadsheetId": "1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI",
+        "sheetId": "Untitled",
+        "includesHeaders": true,
+        "tableFirstRow": "A1:CZ1",
+        "filter": [
+          [
+            {
+              "a": "H",
+              "o": "text:equal",
+              "b": "yes"
+            }
+          ]
+        ],
+        "sortOrder": "asc",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "limit": 200
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Active FAQ rows"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2
+      },
+      "mapper": {
+        "id": "{{2.`0`}}",
+        "type": "{{2.`1`}}",
+        "question": "{{2.`2`}}",
+        "aliases": "{{2.`3`}}",
+        "answer": "{{2.`4`}}",
+        "action": "{{2.`5`}}",
+        "answer_ru": "{{2.`10`}}"
+      },
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] faq_lookup, step 1: builds the /v1/chat/completions body that asks a small model which\n// FAQ entry (if any) the client's question is actually asking. Inputs: rows (aggregated active FAQ\n// rows: {id, question, aliases}), query. Only ids come back from the model — the answer text is\n// always taken verbatim from the sheet by faq_llm_pick.js, so the model never writes policy text.\n// Why not vector search: context/Knowledge_Layer_Design.md §3.4 (scores drift, off-topic ≈ on-topic).\nconst rows = Array.isArray(input.rows) ? input.rows : [];\nconst query = String(input.query || '').trim();\n\nconst index = rows\n  .filter((r) => r && r.id && r.question)\n  .map((r) => `${r.id} | ${r.question} | ${r.aliases || ''}`)\n  .join('\\n');\n\nconst system = [\n  'You match a car-rental client\\'s question to entries of an approved FAQ.',\n  'Each FAQ line is: id | canonical question | example phrasings (Ukrainian and Russian).',\n  'The client question may be Ukrainian, Russian or English, informal, with typos.',\n  'Return JSON {\"ids\": [...], \"reason\": \"<max 12 words>\"}: at most 2 ids, best first, of entries that answer what the client is actually asking (same subject AND same intent).',\n  'A merely similar topic is NOT a match: towing a trailer is not \"additional driver\", repairing private cars is not \"vehicle damage\", weather is nothing. If no entry answers the question, return {\"ids\": [], \"reason\": \"...\"}.',\n  'Never invent ids.',\n].join('\\n');\n\nreturn JSON.stringify({\n  model: 'gpt-4o-mini',\n  temperature: 0,\n  max_tokens: 80,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: system },\n    { role: 'user', content: `FAQ:\\n${index}\\n\\nClient question: ${query}` },\n  ],\n});\n",
+        "input": [
+          {
+            "name": "rows",
+            "value": "{{3.array}}"
+          },
+          {
+            "name": "query",
+            "value": "{{var.input.query}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Build matcher request"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "openai-gpt-3:makeApiCall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "url": "/v1/chat/completions",
+        "method": "POST",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": "{{6.result}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Small-model FAQ matcher"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] faq_lookup, step 2: validates the model's pick and returns approved answers verbatim.\n// Inputs: content (model message content, JSON string), rows (aggregated active FAQ rows),\n// language (client language from the agent: uk|ru|en). For \"ru\" the owner-approved answer_ru is\n// returned when present, so the agent never has to translate policy text itself (gpt-4o-mini kept\n// replying in the tool's language — context/Knowledge_Layer_Design.md §3.5). guidance stays Ukrainian:\n// it is an instruction for the agent, not client text.\n// Unknown ids are dropped; a malformed model reply degrades to \"none\" (agent falls back to\n// \"manager will clarify\"), never to an invented answer.\nconst rows = Array.isArray(input.rows) ? input.rows : [];\nconst language = String(input.language || 'uk').trim().toLowerCase();\nconst byId = new Map(rows.filter((r) => r && r.id).map((r) => [String(r.id), r]));\n\nlet picked = [];\nlet reason = '';\ntry {\n  const parsed = JSON.parse(String(input.content || '{}'));\n  picked = Array.isArray(parsed.ids) ? parsed.ids.map(String) : [];\n  reason = String(parsed.reason || '');\n} catch (e) {\n  reason = 'unparseable model reply';\n}\n\nconst items = [...new Set(picked)]\n  .filter((id) => byId.has(id))\n  .slice(0, 2)\n  .map((id) => {\n    const r = byId.get(id);\n    return {\n      id,\n      type: String(r.type || 'answer'),\n      question: String(r.question || ''),\n      answer: String((language === 'ru' && r.type !== 'guidance' && r.answer_ru) || r.answer || ''),\n      action: String(r.action || ''),\n    };\n  })\n  .filter((x) => x.answer);\n\nreturn { match: items.length ? 'found' : 'none', language, items, reason };\n",
+        "input": [
+          {
+            "name": "content",
+            "value": "{{7.body.choices[1].message.content}}"
+          },
+          {
+            "name": "rows",
+            "value": "{{3.array}}"
+          },
+          {
+            "name": "language",
+            "value": "{{var.input.language}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Validate pick, answers verbatim from sheet"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "scenario-service:ReturnData",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "tool_output": "{{`5`}}"
+      },
+      "metadata": {
+        "expect": [
+          {
+            "name": "tool_output",
+            "type": "dynamicCollection",
+            "label": ""
+          }
+        ],
+        "restore": {},
+        "designer": {
+          "x": 1800,
+          "y": 0
+        }
+      }
+    }
+  ]
+}

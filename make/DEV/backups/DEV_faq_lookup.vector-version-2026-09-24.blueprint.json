@@ -1,0 +1,141 @@
+{
+  "name": "[DEV] faq_lookup",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "scenario-service:StartSubscenario",
+      "version": 2,
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "interface": [
+          {
+            "name": "query",
+            "type": "text",
+            "required": true,
+            "description": "The client's question about company rules/conditions, rephrased as one short standalone question in Ukrainian (e.g. 'Чи можна виїхати за кордон?'). Include context from earlier turns if the message alone is ambiguous (e.g. 'А пробіг?' -> 'Який ліміт пробігу?')."
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "openai-gpt-3:searchVectorStore",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "vectorStoreId": "vs_6ab54813727881919395a05afad8658a",
+        "queries": [
+          "{{var.input.query}}"
+        ],
+        "limit": 3,
+        "rewrite_query": false,
+        "ranking_options": {
+          "ranker": "auto",
+          "score_threshold": 0
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Search FAQ vector store"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2
+      },
+      "mapper": {
+        "score": "{{2.score}}",
+        "attributes": "{{2.attributes}}"
+      },
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// faq_lookup scenario tool: turns raw vector-store hits into candidates for the agent.\n// Runs in code:ExecuteCode inside [DEV] faq_lookup. Inputs: items (aggregated searchVectorStore\n// bundles: {score, attributes}), low (noise floor).\n// Calibration 2026-09-24 (context/Knowledge_Layer_Design.md §3.4): correct hits scored 0.37–0.71,\n// off-topic/unsupported questions ≤ 0.29 — but a wrong entry can score as high as a right one\n// (trailer → late_return 0.487; right answers 0.485 vs 0.481 runner-up). So the score only filters\n// noise; every candidate carries its canonical `question` and the agent decides if one really\n// answers the client. No \"exact\" tier on purpose: it would signal confidence the score can't give.\nconst items = Array.isArray(input.items) ? input.items : [];\nconst LOW = Number(input.low) > 0 ? Number(input.low) : 0.3;\n\nfunction parse(hit) {\n  const a = (hit && hit.attributes) || {};\n  return {\n    id: String(a.faq_id || ''),\n    type: String(a.type || 'answer'),\n    question: String(a.question || ''),\n    answer: String(a.answer || ''),\n    action: String(a.action || ''),\n    score: Math.round(Number((hit && hit.score) || 0) * 1000) / 1000,\n  };\n}\n\nconst parsed = items.map(parse).filter((x) => x.id && x.answer).sort((a, b) => b.score - a.score);\nconst kept = parsed.filter((x) => x.score >= LOW).slice(0, 3);\n\nreturn { match: kept.length ? 'candidates' : 'none', items: kept };\n",
+        "input": [
+          {
+            "name": "items",
+            "value": "{{3.array}}"
+          },
+          {
+            "name": "low",
+            "value": "0.3"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 750,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "scenario-service:ReturnData",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "tool_output": "{{`5`}}"
+      },
+      "metadata": {
+        "expect": [
+          {
+            "name": "tool_output",
+            "type": "dynamicCollection",
+            "label": ""
+          }
+        ],
+        "restore": {},
+        "designer": {
+          "x": 900,
+          "y": 0
+        }
+      }
+    }
+  ]
+}

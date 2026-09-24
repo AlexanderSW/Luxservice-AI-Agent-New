@@ -1,0 +1,266 @@
+{
+  "name": "[DEV] FAQ Sync (Luxservice AI Agent)",
+  "metadata": {
+    "version": 1
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "openai-gpt-3:makeApiCall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "url": "/v1/vector_stores/vs_6ab54813727881919395a05afad8658a/files",
+        "method": "GET",
+        "qs": [
+          {
+            "key": "limit",
+            "value": "100"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "List current (old) files in FAQ vector store"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": 7641895
+      },
+      "mapper": {
+        "from": "share",
+        "spreadsheetId": "1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI",
+        "sheetId": "Untitled",
+        "includesHeaders": true,
+        "tableFirstRow": "A1:CZ1",
+        "filter": [
+          [
+            {
+              "a": "H",
+              "o": "text:equal",
+              "b": "yes"
+            }
+          ]
+        ],
+        "sortOrder": "asc",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "limit": 200
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Active FAQ rows"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "openai-gpt-3:uploadFile",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "purpose": "assistants",
+        "fileName": "{{2.`0`}}.md",
+        "fileData": "# {{2.`2`}}\n\n{{2.`3`}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Upload question + aliases (embedded text)"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] FAQ Sync: builds the JSON body for POST /v1/vector_stores/{id}/files.\n// Only question + aliases are embedded (the uploaded file); the approved answer and routing\n// fields travel as file attributes, so long answers don't skew retrieval and come back verbatim.\n// OpenAI limits: 16 attributes per file, 512 characters per string value.\nconst MAX = 512;\nconst attributes = {\n  faq_id: String(input.id || ''),\n  type: String(input.type || 'answer'),\n  question: String(input.question || ''),\n  answer: String(input.answer || ''),\n  action: String(input.action || ''),\n  topic: String(input.topic || ''),\n};\nfor (const [k, v] of Object.entries(attributes)) {\n  if (v.length > MAX) throw new Error(`FAQ ${attributes.faq_id}: ${k} is ${v.length} chars, max ${MAX} — shorten it in the sheet`);\n}\nif (!attributes.faq_id || !attributes.answer) throw new Error('FAQ row without id or answer');\nreturn JSON.stringify({ file_id: String(input.file_id), attributes });\n",
+        "input": [
+          {
+            "name": "file_id",
+            "value": "{{3.id}}"
+          },
+          {
+            "name": "id",
+            "value": "{{2.`0`}}"
+          },
+          {
+            "name": "type",
+            "value": "{{2.`1`}}"
+          },
+          {
+            "name": "question",
+            "value": "{{2.`2`}}"
+          },
+          {
+            "name": "answer",
+            "value": "{{2.`4`}}"
+          },
+          {
+            "name": "action",
+            "value": "{{2.`5`}}"
+          },
+          {
+            "name": "topic",
+            "value": "{{2.`6`}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Build attach body with attributes"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "openai-gpt-3:makeApiCall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "url": "/v1/vector_stores/vs_6ab54813727881919395a05afad8658a/files",
+        "method": "POST",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": "{{4.result}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Attach file with attributes"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "builtin:BasicAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2
+      },
+      "mapper": {
+        "id": "{{5.body.id}}"
+      },
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Wait for all rows"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.body.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Iterate old files"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "openai-gpt-3:makeApiCall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "url": "/v1/vector_stores/vs_6ab54813727881919395a05afad8658a/files/{{7.id}}",
+        "method": "DELETE"
+      },
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 0,
+          "name": "Detach old file from vector store"
+        }
+      },
+      "onerror": [
+        {
+          "id": 10,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 2100,
+              "y": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "module": "openai-gpt-3:makeApiCall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 7642218
+      },
+      "mapper": {
+        "url": "/v1/files/{{7.id}}",
+        "method": "DELETE"
+      },
+      "metadata": {
+        "designer": {
+          "x": 2400,
+          "y": 0,
+          "name": "Delete old file object"
+        }
+      },
+      "onerror": [
+        {
+          "id": 11,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 2400,
+              "y": 300
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
