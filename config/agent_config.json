@@ -54,6 +54,15 @@
     "unused_sync_scenario_id": 7583941,
     "note": "Dedicated DEV FAQ (owner decision 2026-09-24), NOT the legacy FAQ sheet. Same Drive folder/owner as the catalog, so Google connection 7641895 should see it (verify on first filterRows). Tab name came from CSV import -- read it via listSheets before wiring. Source of truth after creation is the sheet, not the seed CSV. Design: context/Knowledge_Layer_Design.md"
   },
+  "handoff": {
+    "scenario_id": 7614599,
+    "scenario_name": "[DEV] handoff_to_manager",
+    "status": "live_2026-09-25",
+    "telegram_connection_id": 11177233,
+    "include_client_messages": "yes",
+    "max_client_messages_chars": 1500,
+    "note": "Settings live as plain input fields on code module 2 of scenario 7614599 (make/modules/handoff_message.js); this block mirrors them -- change both. The agent passes chat_id from a systemPrompt service line; the scenario re-verifies it with Telegram getChat and takes name/username from Telegram (a fixed CallSubscenario mapper is ignored by Make, AGENTS.md 18). Design: context/Handoff_Design.md"
+  },
   "agent": {
     "module": "ai-local-agent:RunLocalAIAgent",
     "thread_id_source": "telegram chat.id",
@@ -74,6 +83,7 @@
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
     { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
-    { "name": "faq_lookup", "status": "live_2026-09-24", "purpose": "Scenario 7583978 via CallSubscenario in 7506207 and harness 7560795. Inputs query + language; small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet (answer_ru for ru); match found|none. Design: context/Knowledge_Layer_Design.md" }
+    { "name": "faq_lookup", "status": "live_2026-09-24", "purpose": "Scenario 7583978 via CallSubscenario in 7506207 and harness 7560795. Inputs query + language; small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet (answer_ru for ru); match found|none. Design: context/Knowledge_Layer_Design.md" },
+    { "name": "request_manager", "status": "live_2026-09-25", "purpose": "Scenario 7614599 via CallSubscenario. Agent fills reason, summary, client_messages, phone, chat_id (from a systemPrompt service line); the scenario verifies chat_id via Telegram getChat and takes name/username from Telegram. Posts to manager_group_chat_id; returns tool_output.sent yes|no. Replaces the unreliable handoff_to_manager flag. Design: context/Handoff_Design.md" }
   ]
 }

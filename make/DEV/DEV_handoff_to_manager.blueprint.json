@@ -1,0 +1,226 @@
+{
+  "name": "[DEV] handoff_to_manager",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "scenario-service:StartSubscenario",
+      "version": 2,
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "interface": [
+          {
+            "name": "reason",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "summary",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "client_messages",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "phone",
+            "type": "text",
+            "required": false
+          },
+          {
+            "name": "chat_id",
+            "type": "text",
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "telegram:UniversalAPICall",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 11177233
+      },
+      "mapper": {
+        "urlMethod": "getChat",
+        "method": "GET",
+        "headers": [],
+        "qs": [
+          {
+            "key": "chat_id",
+            "value": "{{var.input.chat_id}}"
+          }
+        ],
+        "bodyType": "assembled_body",
+        "body_spec": []
+      },
+      "metadata": {
+        "designer": {
+          "x": 150,
+          "y": 0,
+          "name": "getChat: identity from Telegram, not from the LLM"
+        }
+      },
+      "onerror": [
+        {
+          "id": 7,
+          "module": "builtin:Resume",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 150,
+              "y": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] handoff_to_manager: builds the text posted to the manager group when the agent calls\n// request_manager. Inputs from the agent: reason, summary, client_messages, phone, chat_id (copied\n// from the service line of the system prompt). username/first_name are NOT from the agent: they come\n// from Telegram getChat(chat_id) in the previous module; verified = \"yes\" when getChat succeeded, so a\n// mistyped chat_id shows up as a warning in the group instead of silently pointing at nobody.\n// (A fixed CallSubscenario mapper inside an agent tool is ignored by Make — tested 2026-09-25.)\n// Settings (plain fields on this module, mirrored in config/agent_config.json -> handoff):\n// include_client_messages (yes|no), max_client_messages_chars — change them here, no prompt change.\n// The group is shared with the legacy bot, so the header names the source.\nconst clean = (v) => String(v == null ? '' : v).trim();\nconst cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);\n\nconst include = clean(input.include_client_messages).toLowerCase() !== 'no';\nconst max = Number(input.max_client_messages_chars) > 0 ? Number(input.max_client_messages_chars) : 1500;\nconst verified = clean(input.verified) === 'yes';\nconst username = clean(input.username).replace(/^@/, '');\nconst chatId = clean(input.chat_id);\n\nconst telegram = verified\n  ? `${username ? `@${username}` : 'без username'} | chat id: ${chatId}`\n  : `⚠️ клієнта не вдалося визначити (chat id від агента: ${chatId || '—'})`;\n\nconst lines = [\n  '🙋 Клієнт просить зв’язатися з менеджером (AI-агент)',\n  `Клієнт: ${(verified && clean(input.first_name)) || '—'}`,\n  `Telegram: ${telegram}`,\n  `Телефон: ${clean(input.phone) || '—'}`,\n  `Причина: ${cut(clean(input.reason), 300) || '—'}`,\n  `Суть: ${cut(clean(input.summary), 800) || '—'}`,\n];\n\nlet messages = clean(input.client_messages);\nif (include && messages) {\n  // Keep the most recent part when over the limit — the latest messages matter most.\n  if (messages.length > max) messages = `…${messages.slice(messages.length - (max - 1))}`;\n  lines.push('', 'Останні повідомлення клієнта:', messages);\n}\n\nreturn lines.join('\\n');\n",
+        "input": [
+          {
+            "name": "reason",
+            "value": "{{var.input.reason}}"
+          },
+          {
+            "name": "summary",
+            "value": "{{var.input.summary}}"
+          },
+          {
+            "name": "client_messages",
+            "value": "{{var.input.client_messages}}"
+          },
+          {
+            "name": "phone",
+            "value": "{{var.input.phone}}"
+          },
+          {
+            "name": "chat_id",
+            "value": "{{var.input.chat_id}}"
+          },
+          {
+            "name": "username",
+            "value": "{{6.body.result.username}}"
+          },
+          {
+            "name": "first_name",
+            "value": "{{6.body.result.first_name}}"
+          },
+          {
+            "name": "verified",
+            "value": "{{if(6.body.result.id; \"yes\"; \"no\")}}"
+          },
+          {
+            "name": "include_client_messages",
+            "value": "yes"
+          },
+          {
+            "name": "max_client_messages_chars",
+            "value": "1500"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 400,
+          "y": 0,
+          "name": "Build manager message (settings: include_client_messages, max_client_messages_chars)"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "telegram:SendReplyMessage",
+      "version": 1,
+      "parameters": {
+        "__IMTCONN__": 11177233
+      },
+      "mapper": {
+        "chatId": "-5186027062",
+        "text": "{{2.result}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Post to manager group"
+        }
+      },
+      "onerror": [
+        {
+          "id": 5,
+          "module": "builtin:Resume",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 600,
+              "y": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "module": "scenario-service:ReturnData",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "tool_output": {
+          "sent": "{{if(3.message_id; \"yes\"; \"no\")}}"
+        }
+      },
+      "metadata": {
+        "expect": [
+          {
+            "name": "tool_output",
+            "type": "dynamicCollection",
+            "label": ""
+          }
+        ],
+        "restore": {},
+        "designer": {
+          "x": 900,
+          "y": 0
+        }
+      }
+    }
+  ]
+}

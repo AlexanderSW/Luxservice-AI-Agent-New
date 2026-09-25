@@ -50,6 +50,8 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 
 17. **Make IML text literals must be quoted inside mapper fields such as `systemPrompt`.** `{{contains(lower(x); нуж)}}` silently returns `false` and `{{if(cond; ru; auto)}}` returns `null` — no error, `isinvalid:false`, the scenario runs fine, the formula just never works. Use `contains(lower(x); "нуж")` / `if(cond; "ru"; "auto")`. Regex literals (`replace(x; /[^ы]/g; ...)`) in the same field pass `scenarios_update` but fail at execution start with `BlueprintValidationError: N problem(s)`. Verify any new IML formula with a tiny StartSubscenario → ReturnData probe scenario (no LLM, ~1 op) before trusting it — a passing LLM run can be a coincidence (happened 2026-09-24: a "fixed" language case passed while the formula returned null).
 
+18. **A fixed `mapper` on a `CallSubscenario` inside an agent tool is ignored.** Every Input Interface field of the called scenario is exposed to the LLM as a tool argument, and the LLM's (possibly empty) value wins — mapping `chat_id: {{10.message.chat.id}}` there delivered an empty value (2026-09-25, `request_manager`). To pass data the LLM must not invent, give it a service line in `systemPrompt` and re-verify it deterministically inside the called scenario (`handoff_to_manager` calls Telegram `getChat` on the agent-supplied `chat_id` and takes name/username from Telegram, flagging ⚠️ when it fails).
+
 ## AI boundaries
 
 - Random car selection, quotes and lead idempotency are deterministic tools, not LLM decisions.
