@@ -245,6 +245,8 @@
 
 Повний дизайн: `context/Knowledge_Layer_Design.md` (2026-09-24).
 
+**Статус 2026-09-24:** `faq_lookup` (LLM-зіставлення, `7583978`) розгорнуто в живому `7506207` разом з `answer_ru` і детермінованим визначенням мови; бекап — `make/DEV/backups/DEV_Luxservice_AI_Agent.pre-faq-lookup-2026-09-24.blueprint.json`. Ще НЕ зроблено: `answer_source` + журнал `Unanswered`, `deposit` у `search_catalog`, стабільний handoff (Етап 5).
+
 **Рішення власника (2026-09-24):** цей етап виконується **першим після паузи** на живе тестування, раніше за Етапи 4–5; FAQ-таблиця і vector store — **нові окремі** (не legacy); тексти FAQ і перегляд `Unanswered` затверджує власник.
 
 - [ ] FAQ-таблиця з колонками `id | type (answer/guidance) | question | aliases | answer | action | topic | active | updated_at | file_id`; стартовий вміст — legacy FAQ + виправлення зі звіту 2026-09-17.

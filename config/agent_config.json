@@ -74,6 +74,6 @@
     { "name": "save_dialog_state", "status": "planned", "purpose": "Merge and persist state fields" },
     { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js)" },
     { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
-    { "name": "faq_lookup", "status": "scenario_built_not_wired_2026-09-24", "purpose": "Scenario 7583978: small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet; match found|none. Not yet attached to the agent (next: harness 7560795 first). Design: context/Knowledge_Layer_Design.md" }
+    { "name": "faq_lookup", "status": "live_2026-09-24", "purpose": "Scenario 7583978 via CallSubscenario in 7506207 and harness 7560795. Inputs query + language; small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet (answer_ru for ru); match found|none. Design: context/Knowledge_Layer_Design.md" }
   ]
 }
