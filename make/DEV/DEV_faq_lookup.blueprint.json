@@ -194,22 +194,140 @@
       }
     },
     {
-      "id": 4,
-      "module": "scenario-service:ReturnData",
-      "version": 2,
-      "parameters": {},
-      "mapper": {
-        "tool_output": "{{`5`}}"
-      },
+      "id": 8,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 11,
+              "module": "code:ExecuteCode",
+              "version": 1,
+              "parameters": {},
+              "filter": {
+                "name": "no FAQ match",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{5.result.match}}",
+                      "o": "text:equal",
+                      "b": "none"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "language": "javascript",
+                "inputFormat": "editor",
+                "dependencies": [],
+                "codeEditorJavascript": "// [DEV] faq_lookup: builds the Sheets API values:append body for the \"Unanswered\" tab when the\n// matcher found no FAQ entry. Inputs: query, language, reason. JSON.stringify keeps quotes/newlines\n// in the client's question from breaking the request body. No chat id or phone — question text only.\nconst now = new Date();\nconst pad = (n) => String(n).padStart(2, '0');\nconst ts = `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())} UTC`;\nreturn JSON.stringify({\n  values: [[ts, String(input.query || ''), String(input.language || ''), String(input.reason || ''), 'new']],\n});\n",
+                "input": [
+                  {
+                    "name": "query",
+                    "value": "{{var.input.query}}"
+                  },
+                  {
+                    "name": "language",
+                    "value": "{{var.input.language}}"
+                  },
+                  {
+                    "name": "reason",
+                    "value": "{{5.result.reason}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 300,
+                  "name": "Build Unanswered row"
+                }
+              }
+            },
+            {
+              "id": 12,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": 7641895
+              },
+              "mapper": {
+                "url": "spreadsheets/1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI/values/Unanswered!A:E:append",
+                "method": "POST",
+                "qs": [
+                  {
+                    "key": "valueInputOption",
+                    "value": "RAW"
+                  },
+                  {
+                    "key": "insertDataOption",
+                    "value": "INSERT_ROWS"
+                  }
+                ],
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": "{{11.result}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 300,
+                  "name": "Append to Unanswered"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 10,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 2400,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 4,
+              "module": "scenario-service:ReturnData",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "tool_output": "{{`5`}}"
+              },
+              "metadata": {
+                "expect": [
+                  {
+                    "name": "tool_output",
+                    "type": "dynamicCollection",
+                    "label": ""
+                  }
+                ],
+                "restore": {},
+                "designer": {
+                  "x": 1800,
+                  "y": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
       "metadata": {
-        "expect": [
-          {
-            "name": "tool_output",
-            "type": "dynamicCollection",
-            "label": ""
-          }
-        ],
-        "restore": {},
         "designer": {
           "x": 1800,
           "y": 0
