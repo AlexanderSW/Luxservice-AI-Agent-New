@@ -19,6 +19,7 @@ Local source of truth for the Telegram assistant rebuilt on Make's new **AI Agen
 
 - `make/DEV/DEV_Luxservice_AI_Agent.blueprint.json` — current DEV export.
 - `make/DEV/DEV_search_catalog_trimmed.blueprint.json` — export of scenario `7550090`, the `search_catalog` scenario tool (filter + random pick, called via `scenario-service:CallSubscenario`). Keep in sync whenever `7550090` changes.
+- `make/DEV/DEV_handoff_to_manager.blueprint.json` — export of scenario `7614599`, the `request_manager` tool (getChat → `make/modules/handoff_message.js` → manager group). Design: `context/Handoff_Design.md`. Every run posts a REAL message to the shared manager group — mark tests «ТЕСТ».
 - `tests/fixtures/dialogue_regression_cases.md` — manual regression checklist for `prompts/agent/system.md`, run against `[DEV] Dialogue Regression Harness` (scenario `7560795`, a standalone StartSubscenario→RunLocalAIAgent→ReturnData mirror of the live agent, isolated `TEST-`-prefixed threadIds, no Telegram needed). Run the WHOLE checklist after any prompt or `search_catalog` change, not just the case that motivated the change — see point 14 below.
 - `make/reference/LEGACY_DEV_Telegram_Assistent.blueprint.json` — legacy flow for parity checks.
 - `config/agent_config.json` — agent settings and planned tools.

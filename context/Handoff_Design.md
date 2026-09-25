@@ -1,6 +1,6 @@
 # Handoff to manager — design (Етап 5, частина)
 
-Статус: `Built, harness-tested` (2026-09-25). Сценарій `[DEV] handoff_to_manager` = `7614599` (`make/DEV/DEV_handoff_to_manager.blueprint.json`, код `make/modules/handoff_message.js`); інструмент `request_manager` — у harness `7560795`; живий `7506207` — розгорнуто 2026-09-25 (чекає живого тесту власника).
+Статус: `Live, verified` (2026-09-25). Сценарій `[DEV] handoff_to_manager` = `7614599` (`make/DEV/DEV_handoff_to_manager.blueprint.json`, код `make/modules/handoff_message.js`); інструмент `request_manager` — у harness `7560795`; живий `7506207` — розгорнуто 2026-09-25, живий тест власника ✅ (ім'я/@username з getChat, без ⚠️).
 
 ## Рішення власника (2026-09-25)
 
