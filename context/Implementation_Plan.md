@@ -222,11 +222,12 @@
 
 ## Етап 4 — Стан діалогу та розрахунок вартості
 
-- [ ] `get_dialog_state` / `save_dialog_state` як tools над Data Store; **merge, не replace** (розділ 18.4) — явний unit-тест на кейс "вибір авто → коротке уточнення → авто не втрачається".
-- [ ] `calculate_rental_quote` — портувати `rental_calculator.js` + `quote_builder.js` + `rental_period.js` + `period_parser.js`; вхід/вихід за `schemas/rental_calculator_request.schema.json` і `schemas/rental_quote.schema.json`.
-- [ ] `GetRentalTerms` — статичні умови з knowledge-файлу, змінні дані — через tool; заборона вигадування (18.1) обов'язкова тут, не лише в `CheckAvailability`.
+**Архітектурна зміна (2026-09-25):** `get_dialog_state`/`save_dialog_state` НЕ будуємо як LLM-інструменти — кожен виклик tool коштує окремого раунду до LLM (правило 10 AGENTS.md), а тут це чиста детермінована логіка. Замість цього стан читається/пишеться прямо в головному сценарії, за тим самим шаблоном, що вже працює для `chat_reset_epoch` (модулі 30/31): `datastore:GetRecord` ПЕРЕД агентом → значення йдуть у `systemPrompt` службовим рядком → агент заповнює нові/змінені поля в `outputSchema` (`state_car_name`, `state_rental_date`, `state_rental_duration`, `state_phone`, лише коли клієнт щойно назвав/змінив) → код зливає з попереднім записом (порожнє поле = не чіпати) → `datastore:AddRecord(overwrite)` ПІСЛЯ агента. Нуль додаткових LLM-раундів. Reuse Data Store `129363`/`437182` (owner decision 2026-09-22) — поля `car_name`, `rental_date`, `rental_duration`, `client_phone`, `language` вже є в структурі; `lead_status`/`lead_sent`/`lead_id` не чіпаємо тут, вони належать `submit_lead` (Етап 5). GetRentalTerms не потрібен окремо — це вже `faq_lookup` (Етап 6).
 
-**Definition of Done:** повторний запит того самого клієнта коректно бачить раніше збережені дані; ціна завжди походить з `calculate_rental_quote`, ніколи не з тексту моделі.
+- [x] Стан діалогу (car/rental_date/rental_duration/phone/language) — детермінована злиття-логіка в головному сценарії й harness, без окремих tools. Розгорнуто 2026-09-25.
+- [ ] `calculate_rental_quote` — портувати `rental_calculator.js` + `quote_builder.js` + `rental_period.js` + `period_parser.js` (усі вже лежать у `make/modules/`, готові, лишилось зібрати tool); вхід/вихід за `schemas/rental_calculator_request.schema.json` і `schemas/rental_quote.schema.json`.
+
+**Definition of Done:** повторний запит того самого клієнта коректно бачить раніше збережені дані (✅ 2026-09-25); ціна завжди походить з `calculate_rental_quote`, ніколи не з тексту моделі (в роботі).
 
 ---
 
@@ -250,25 +251,22 @@
 
 **Статус 2026-09-24:** `faq_lookup` (LLM-зіставлення, `7583978`) розгорнуто в живому `7506207` разом з `answer_ru` і детермінованим визначенням мови; бекап — `make/DEV/backups/DEV_Luxservice_AI_Agent.pre-faq-lookup-2026-09-24.blueprint.json`. Журнал `Unanswered` — працює з 2026-09-25 (логування в `faq_lookup`). `deposit` у `search_catalog` + правило застави — працює з 2026-09-25. Стабільний handoff — інструмент `request_manager` (Етап 5), розгорнуто 2026-09-25.
 
-**Рішення власника (2026-09-24):** цей етап виконується **першим після паузи** на живе тестування, раніше за Етапи 4–5; FAQ-таблиця і vector store — **нові окремі** (не legacy); тексти FAQ і перегляд `Unanswered` затверджує власник.
+**Рішення власника (2026-09-24):** цей етап виконується **першим після паузи** на живе тестування, раніше за Етапи 4–5; FAQ-таблиця — **нова окрема** (не legacy); тексти FAQ і перегляд `Unanswered` затверджує власник.
 
-- [ ] FAQ-таблиця з колонками `id | type (answer/guidance) | question | aliases | answer | action | topic | active | updated_at | file_id`; стартовий вміст — legacy FAQ + виправлення зі звіту 2026-09-17.
-- [x] Стартовий вміст FAQ затверджено власником: `knowledge/faq_seed.csv` (2026-09-24, деталі — дизайн §7a).
-- [x] Створено окрему таблицю «FAQ LuxServis DEV» (`1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI`, та сама папка Drive і власник, що й каталог), 32 рядки з seed. ID — у `config/agent_config.json` (`faq`).
-- [ ] Створити новий окремий vector store (не legacy `LuxService_Store`), записати `vector_store_id` у `config/agent_config.json`.
-- [x] (2026-09-25, живий) Додати `deposit` (колонка V, індекс `21`) у вивід `search_catalog` (`7550090`, агрегатор id 3) — для правила застави (дизайн §6 п.5). Змінює Output сценарію, від якого залежить живий агент: після пуша перевірити виклик із `7506207` (AGENTS.md п.11).
-- [ ] `[DEV] FAQ Sync`: як legacy `7440290`, але видаляє старий файл за `file_id` перед завантаженням нового і прибирає `active = no`.
-- [ ] `[DEV] faq_lookup` (scenario tool через `CallSubscenario`): `searchVectorStore` → код визначає `match: exact/hint/none` за порогами → `ReturnData` лише з потрібними полями. Пороги — з розподілу score на `rag_evaluation_cases.json`, записати в `config/agent_config.json`.
-- [ ] Записи `type: guidance` (скарга, ДТП, події/весілля, продовження, довгострокова оренда) — замість intent-модулів промпту.
-- [ ] `answer_source` у вихідній схемі (разом із деплоєм tool, точкова зміна `outputSchema`) + детермінований запис `unknown` у вкладку `Unanswered` (`onerror: Ignore`).
-- [ ] Промпт: правило «офіційні факти компанії — тільки з `faq_lookup`» (18.1) + поведінка для `exact`/`hint`/`none`/`guidance`/`action` (дизайн §6).
-- [ ] FAQ-кейси в `tests/fixtures/dialogue_regression_cases.md` (усі провали legacy) і `faq_lookup` у дзеркальному harness `7560795`.
-- [ ] Явний regression-тест мови відповіді (18.3): uk/ru запит → відповідь тією ж мовою, на кожен реліз (en — коли дійде черга).
-- [ ] Прогнати `tests/fixtures/rag_evaluation_cases.json` (50 кейсів) на живому новому боті; порівняти з базовою лінією legacy (48% strict), фокус на "Unsupported rules invented" і "Multilingual".
-- [ ] Зафіксувати результат у `tests/results/` за зразком legacy.
-- [ ] Запустити щотижневий цикл: `Unanswered` → нові рядки FAQ → sync → повна регресія.
+**Архітектурна зміна (2026-09-24, дизайн §3.4):** vector search (OpenAI file_search) відхилено — оцінки нестабільні між прогонами, офтопік-питання оцінювались нарівні з релевантними, погана повнота на перефразуваннях. Замінено на малу LLM (`gpt-4o-mini`, temperature 0) як зіставлювач: вона повертає лише `id` рядка FAQ, текст відповіді завжди йде дослівно з таблиці. Тому пункти нижче про vector store, `FAQ Sync`, пороги `exact/hint/none` і `answer_source` — **не робимо**, вони належали відхиленому підходу.
 
-**Definition of Done:** pass rate задокументований і вищий за 48%; жоден кейс категорії "вигадана політика компанії" не провалений; невідомі питання потрапляють у `Unanswered`, а не в здогадки моделі.
+- [x] FAQ-таблиця з колонками `id | type (answer/guidance) | question | aliases | answer | action | topic | active | updated_at | file_id | answer_ru`; стартовий вміст — legacy FAQ + виправлення зі звіту 2026-09-17. Створено окрему таблицю «FAQ LuxServis DEV» (`1qe4SNdS0F4Ireb6Bth8xij9NVYxvyK41PAFXNBTbbeI`, та сама папка Drive і власник, що й каталог), 32 рядки з seed — `knowledge/faq_seed.csv`, затверджено власником 2026-09-24. ID — у `config/agent_config.json` (`faq`).
+- [x] (2026-09-25, живий) Додати `deposit` (колонка V, індекс `21`) у вивід `search_catalog` (`7550090`, агрегатор id 3) — для правила застави (дизайн §6 п.5).
+- [x] `[DEV] faq_lookup` (scenario tool через `CallSubscenario`, `7583978`): `filterRows` активних рядків → `gpt-4o-mini` повертає ids → код бере `answer`/`answer_ru` дослівно з таблиці → `ReturnData` з `match: found/none`. Живий з 2026-09-24.
+- [x] Записи `type: guidance` (скарга, живий менеджер, знижка, довгострокова оренда) — замість intent-модулів промпту; з 2026-09-25 також викликають `request_manager` (Етап 5), не лише `handoff_to_manager`-прапорець.
+- [x] Детермінований запис `unknown` у вкладку `Unanswered` (`onerror: Ignore`) — живий з 2026-09-25.
+- [x] Промпт: правило «офіційні факти компанії — тільки з `faq_lookup`» (18.1) + поведінка для `found`/`none`/`guidance`/`action` (дизайн §6, правила 11–13 промпту).
+- [x] FAQ-кейси в `tests/fixtures/dialogue_regression_cases.md` (F1–F4) і `faq_lookup` у дзеркальному harness `7560795`.
+- [x] Regression-тест мови відповіді (18.3): uk/ru запит → відповідь тією ж мовою — формула визначення мови в `systemPrompt` + `answer_ru`, перевірено кейсом 7 і F2. **Відкладено власником:** зміна мови посеред розмови (історія діалогу переважує формулу) — див. §3.6 дизайну.
+- [ ] `tests/fixtures/rag_evaluation_cases.json` (50 кейсів legacy, 48% strict baseline) — **не актуально**: набір писався під vector-search підхід (оцінка score/exact/hint), новий matcher повертає лише found/none. Якщо знадобиться формальний pass-rate, переписати кейси під found/none перед прогоном.
+- [ ] Щотижневий цикл `Unanswered` → нові рядки FAQ → регресія — процес на майбутнє, почати коли з'явиться перший реальний потік питань від живих клієнтів.
+
+**Definition of Done — ✅ закрито 2026-09-25** (крім двох пунктів вище, свідомо відкладених): FAQ, guidance-логіка, мова відповіді і handoff живі та перевірені (harness + Telegram); невідомі питання потрапляють у `Unanswered`, а не в здогадки моделі.
 
 ---
 

@@ -18,6 +18,10 @@
       }
     },
     "lead_ready": { "type": "boolean" },
-    "handoff_to_manager": { "type": "boolean" }
+    "handoff_to_manager": { "type": "boolean" },
+    "state_car_name": { "type": "string", "description": "Fill ONLY when the client just named/changed the car in THIS message; otherwise leave empty so the stored value is kept." },
+    "state_rental_date": { "type": "string", "description": "Fill ONLY when the client just gave/changed dates in THIS message (free text); otherwise leave empty." },
+    "state_rental_duration": { "type": "string", "description": "Fill ONLY when the client just gave/changed a duration (e.g. '3 доби') in THIS message; otherwise leave empty." },
+    "state_phone": { "type": "string", "description": "Fill ONLY when the client just gave a phone number in THIS message; otherwise leave empty." }
   }
 }
