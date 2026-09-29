@@ -1,0 +1,744 @@
+{
+  "flow": [
+    {
+      "id": 10,
+      "mapper": {},
+      "module": "telegram:WatchUpdates",
+      "version": 1,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 500
+        }
+      },
+      "parameters": {
+        "__IMTHOOK__": 3767581
+      }
+    },
+    {
+      "id": 11,
+      "mapper": {
+        "key": "{{10.update_id}}"
+      },
+      "module": "datastore:ExistRecord",
+      "version": 1,
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 500
+        }
+      },
+      "parameters": {
+        "datastore": 194862
+      }
+    },
+    {
+      "id": 12,
+      "filter": {
+        "name": "not a duplicate update",
+        "conditions": [
+          [
+            {
+              "a": "{{11.exist}}",
+              "b": "true",
+              "o": "text:notequal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "key": "{{10.update_id}}",
+        "data": {
+          "chat_id": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+          "message_id": "{{10.message.message_id}}",
+          "processed_at": "{{now}}"
+        }
+      },
+      "module": "datastore:AddRecord",
+      "onerror": [
+        {
+          "id": 40,
+          "mapper": {},
+          "module": "builtin:Ignore",
+          "version": 1,
+          "metadata": {
+            "designer": {
+              "x": 600,
+              "y": 650
+            }
+          },
+          "parameters": {}
+        }
+      ],
+      "version": 1,
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 500
+        }
+      },
+      "parameters": {
+        "datastore": 194862
+      }
+    },
+    {
+      "id": 14,
+      "mapper": null,
+      "module": "builtin:BasicRouter",
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 15,
+              "filter": {
+                "name": "is /start",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/start",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "text": "Вітаю! Я AI-асистент LuxServis з оренди авто. Напишіть, яке авто вас цікавить, на які дати та куди подати — підберу варіанти або передам менеджеру, якщо буде потрібно.",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 0
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 11177233
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 31,
+              "filter": {
+                "name": "is /reset",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/reset",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                "data": {
+                  "epoch": "{{now}}"
+                },
+                "overwrite": true
+              },
+              "module": "datastore:AddRecord",
+              "onerror": [
+                {
+                  "id": 41,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 150
+                    }
+                  },
+                  "parameters": {}
+                }
+              ],
+              "version": 1,
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 300
+                }
+              },
+              "parameters": {
+                "datastore": 195309
+              }
+            },
+            {
+              "id": 16,
+              "mapper": {
+                "text": "Добре, починаємо заново. Напишіть, будь ласка, що вас цікавить.",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 300
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 11177233
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 30,
+              "filter": {
+                "name": "not a command",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/start",
+                      "o": "text:notequal"
+                    },
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/reset",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                "returnWrapped": false
+              },
+              "module": "datastore:GetRecord",
+              "onerror": [
+                {
+                  "id": 42,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 750
+                    }
+                  },
+                  "parameters": {}
+                }
+              ],
+              "version": 1,
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": 600
+                }
+              },
+              "parameters": {
+                "datastore": 195309
+              }
+            },
+            {
+              "id": 50,
+              "mapper": {
+                "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                "returnWrapped": false
+              },
+              "module": "datastore:GetRecord",
+              "onerror": [
+                {
+                  "id": 55,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 1050
+                    }
+                  },
+                  "parameters": {}
+                }
+              ],
+              "version": 1,
+              "metadata": {
+                "name": "Dialogue state (car/dates/phone)",
+                "designer": {
+                  "x": 900,
+                  "y": 900
+                }
+              },
+              "parameters": {
+                "datastore": 129363
+              }
+            },
+            {
+              "id": 1,
+              "tools": [
+                {
+                  "flow": [
+                    {
+                      "id": 201,
+                      "mapper": {},
+                      "module": "scenario-service:CallSubscenario",
+                      "version": 2,
+                      "metadata": {
+                        "restore": {
+                          "parameters": {
+                            "scenario": {
+                              "label": "[DEV] search_catalog (trimmed)"
+                            }
+                          }
+                        },
+                        "designer": {
+                          "x": 1500,
+                          "y": 1250
+                        },
+                        "interface": [
+                          {
+                            "help": "",
+                            "name": "tool_output",
+                            "type": "dynamicCollection",
+                            "label": "",
+                            "default": "",
+                            "required": false
+                          }
+                        ],
+                        "parameters": [
+                          {
+                            "name": "scenario",
+                            "type": "scenario",
+                            "label": "Scenario",
+                            "required": true
+                          },
+                          {
+                            "name": "shouldWaitForExecutionEnd",
+                            "type": "boolean",
+                            "label": "Wait for the scenario to finish",
+                            "required": true
+                          }
+                        ],
+                        "setupValidation": {
+                          "result": {
+                            "valid": true,
+                            "fields": []
+                          },
+                          "version": 1,
+                          "configuration": "5714166f710be63e"
+                        }
+                      },
+                      "parameters": {
+                        "scenario": "SCN_7550090",
+                        "shouldWaitForExecutionEnd": true
+                      }
+                    }
+                  ],
+                  "name": "search_catalog",
+                  "options": {
+                    "useScenarioNameAndDescription": false
+                  },
+                  "description": "Searches the LuxServis catalog and returns already RANDOMLY PICKED, currently available cars as trimmed objects {name, row_number, price, seats, car_class, deposit} in tool_output.picked (plus tool_output.picked_count). Inputs: search_tag (required, one word), min_seats (optional number), count (optional, default 3), exclude (optional array of row_number to skip). Does the filtering AND random pick server-side - do not call any other tool after this one."
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 202,
+                      "mapper": {},
+                      "module": "scenario-service:CallSubscenario",
+                      "version": 2,
+                      "metadata": {
+                        "restore": {
+                          "parameters": {
+                            "scenario": {
+                              "label": "[DEV] faq_lookup"
+                            }
+                          }
+                        },
+                        "designer": {
+                          "x": 1800,
+                          "y": 1350
+                        },
+                        "interface": [
+                          {
+                            "help": "",
+                            "name": "tool_output",
+                            "type": "dynamicCollection",
+                            "label": "",
+                            "default": "",
+                            "required": false
+                          }
+                        ],
+                        "parameters": [
+                          {
+                            "name": "scenario",
+                            "type": "scenario",
+                            "label": "Scenario",
+                            "required": true
+                          },
+                          {
+                            "name": "shouldWaitForExecutionEnd",
+                            "type": "boolean",
+                            "label": "Wait for the scenario to finish",
+                            "required": true
+                          }
+                        ]
+                      },
+                      "parameters": {
+                        "scenario": "SCN_7583978",
+                        "shouldWaitForExecutionEnd": true
+                      }
+                    }
+                  ],
+                  "name": "faq_lookup",
+                  "options": {
+                    "useScenarioNameAndDescription": false
+                  },
+                  "description": "Looks up LuxServis's APPROVED answers about company rules and rental conditions (deposit, documents, age/experience, insurance, fines, fuel, mileage, delivery, cross-border, payment, booking changes, extensions, pets/smoking, extras, events, corporate) and situational guidance (complaints, request for a human manager, discounts, long-term rental). Input: query (required) - the client's question rephrased as ONE short standalone question in Ukrainian, including needed context from earlier turns; language (uk|ru|en) - the client's language, same as your language field (for ru the approved Russian answer is returned). Returns tool_output.match ('found'|'none') and tool_output.items [{id, type ('answer'|'guidance'), question, answer, action}]. Not for car availability or prices - use search_catalog."
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 203,
+                      "mapper": {},
+                      "module": "scenario-service:CallSubscenario",
+                      "version": 2,
+                      "metadata": {
+                        "restore": {
+                          "parameters": {
+                            "scenario": {
+                              "label": "[DEV] handoff_to_manager"
+                            }
+                          }
+                        },
+                        "designer": {
+                          "x": 2100,
+                          "y": 1450
+                        },
+                        "interface": [
+                          {
+                            "help": "",
+                            "name": "tool_output",
+                            "type": "dynamicCollection",
+                            "label": "",
+                            "default": "",
+                            "required": false
+                          }
+                        ],
+                        "parameters": [
+                          {
+                            "name": "scenario",
+                            "type": "scenario",
+                            "label": "Scenario",
+                            "required": true
+                          },
+                          {
+                            "name": "shouldWaitForExecutionEnd",
+                            "type": "boolean",
+                            "label": "Wait for the scenario to finish",
+                            "required": true
+                          }
+                        ]
+                      },
+                      "parameters": {
+                        "scenario": "SCN_7614599",
+                        "shouldWaitForExecutionEnd": true
+                      }
+                    }
+                  ],
+                  "name": "request_manager",
+                  "options": {
+                    "useScenarioNameAndDescription": false
+                  },
+                  "description": "Hands the conversation over to a LuxServis human manager: posts the client's request to the managers' Telegram group. Call ONLY when the client asks for a manager/human/call-back, agrees to your offer to hand over, or a faq_lookup guidance item says to call request_manager. Never when you are only offering. Inputs: reason (required, short, Ukrainian), summary (required, 1-3 sentences in Ukrainian: what the client wants - car, dates, city, question, only what the client actually said - never add dates/times the client did not give), client_messages (the client's recent messages from this conversation copied verbatim, one per line, oldest first, up to 10), phone (only if the client gave it), chat_id (required - copy EXACTLY the value from the 'chat_id клієнта' service line of your instructions; never ask the client for it and never show it). Returns tool_output.sent ('yes'|'no')."
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 204,
+                      "mapper": {},
+                      "module": "scenario-service:CallSubscenario",
+                      "version": 2,
+                      "metadata": {
+                        "restore": {
+                          "parameters": {
+                            "scenario": {
+                              "label": "[DEV] calculate_rental_quote"
+                            }
+                          }
+                        },
+                        "designer": {
+                          "x": 2400,
+                          "y": 1450
+                        },
+                        "interface": [
+                          {
+                            "help": "",
+                            "name": "tool_output",
+                            "type": "dynamicCollection",
+                            "label": "",
+                            "default": "",
+                            "required": false
+                          }
+                        ],
+                        "parameters": [
+                          {
+                            "name": "scenario",
+                            "type": "scenario",
+                            "label": "Scenario",
+                            "required": true
+                          },
+                          {
+                            "name": "shouldWaitForExecutionEnd",
+                            "type": "boolean",
+                            "label": "Wait for the scenario to finish",
+                            "required": true
+                          }
+                        ],
+                        "setupValidation": {
+                          "result": {
+                            "valid": true,
+                            "fields": []
+                          },
+                          "version": 1,
+                          "configuration": "5714166f710be63e"
+                        }
+                      },
+                      "parameters": {
+                        "scenario": "SCN_7620253",
+                        "shouldWaitForExecutionEnd": true
+                      }
+                    }
+                  ],
+                  "name": "calculate_rental_quote",
+                  "options": {
+                    "useScenarioNameAndDescription": false
+                  },
+                  "description": "Calculates a preliminary rental price quote for ONE specific, already-selected car over a period the client gave. Deterministic - the model must never compute or state a total price itself; this tool is the only source of numbers. Inputs: car_row_number (required - copy EXACTLY the row_number of this car from a previous search_catalog result, never guess it), rental_date (free text dates, e.g. 'з 2 по 10 жовтня') OR rental_duration (free text, e.g. '3 доби', '35 діб') - give whichever the client stated, leave the other empty, language (uk|ru|en, same as your language field). Returns tool_output.status: 'calculated' - relay tool_output.quote_text to the client VERBATIM, do not paraphrase or recompute any number in it; 'skipped' with tool_output.reason='no_period' - ask the client for dates or a duration; reason='no_car' - no car is selected yet, use search_catalog first; reason='calculator_blocked' - rates are missing in the catalog for this car, tell the client a manager will confirm the price."
+                }
+              ],
+              "filter": {
+                "name": "not a command",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/start",
+                      "o": "text:notequal"
+                    },
+                    {
+                      "a": "{{10.message.text}}",
+                      "b": "/reset",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "files": [],
+                "message": "{{ifempty(10.message.text; 10.callback_query.data)}}",
+                "threadId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}-{{ifempty(30.epoch; \"0\")}}",
+                "outputType": "make-schema",
+                "tokenLimit": "50",
+                "modelConfig": {
+                  "timeout": "",
+                  "recursionLimit": "300",
+                  "aiCompactionEnabled": true,
+                  "iterationsFromHistoryCount": "10"
+                },
+                "defaultModel": "gpt-4o-mini",
+                "outputSchema": [
+                  {
+                    "help": "",
+                    "name": "reply_text",
+                    "type": "text",
+                    "label": "",
+                    "required": true,
+                    "multiline": true
+                  },
+                  {
+                    "help": "uk | ru | en",
+                    "name": "language",
+                    "type": "text",
+                    "label": "",
+                    "required": true
+                  },
+                  {
+                    "help": "",
+                    "name": "buttons",
+                    "spec": {
+                      "spec": [
+                        {
+                          "name": "text",
+                          "type": "text",
+                          "required": true
+                        },
+                        {
+                          "name": "callback_data",
+                          "type": "text",
+                          "required": true
+                        }
+                      ],
+                      "type": "collection"
+                    },
+                    "type": "array",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "",
+                    "name": "lead_ready",
+                    "type": "boolean",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "true ONLY if the client explicitly asked for a human manager or agreed to be handed over in THIS message, or a faq_lookup guidance item requires it. Merely offering to contact a manager is NOT a handoff - then false.",
+                    "name": "handoff_to_manager",
+                    "type": "boolean",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "Fill ONLY when the client just named/changed the car in THIS message; otherwise leave empty so the stored value is kept.",
+                    "name": "state_car_name",
+                    "type": "text",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "Fill ONLY when the client just gave/changed dates in THIS message (free text); otherwise leave empty.",
+                    "name": "state_rental_date",
+                    "type": "text",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "Fill ONLY when the client just gave/changed a duration (e.g. '3 доби') in THIS message; otherwise leave empty.",
+                    "name": "state_rental_duration",
+                    "type": "text",
+                    "label": "",
+                    "required": false
+                  },
+                  {
+                    "help": "Fill ONLY when the client just gave a phone number in THIS message; otherwise leave empty.",
+                    "name": "state_phone",
+                    "type": "text",
+                    "label": "",
+                    "required": false
+                  }
+                ],
+                "promptCaching": "none",
+                "fallbackEnabled": false
+              },
+              "module": "ai-local-agent:RunLocalAIAgent",
+              "version": 0,
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 600
+                }
+              },
+              "parameters": {
+                "makeConnectionId": 7642218
+              }
+            },
+            {
+              "id": 13,
+              "mapper": {
+                "text": "{{ifempty(1.jsonResponse.reply_text; \"Вибачте, зараз виникла технічна затримка. Спробуйте, будь ласка, ще раз трохи пізніше або напишіть менеджеру.\")}}",
+                "chatId": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}"
+              },
+              "module": "telegram:SendReplyMessage",
+              "version": 1,
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 600
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 11177233
+              }
+            },
+            {
+              "id": 53,
+              "mapper": {
+                "key": "{{ifempty(10.message.chat.id; 10.callback_query.message.chat.id)}}",
+                "data": {
+                  "car_name": "{{ifempty(1.jsonResponse.state_car_name; 50.car_name)}}",
+                  "language": "{{ifempty(1.jsonResponse.language; 50.language)}}",
+                  "rental_date": "{{ifempty(1.jsonResponse.state_rental_date; 50.rental_date)}}",
+                  "client_phone": "{{ifempty(1.jsonResponse.state_phone; 50.client_phone)}}",
+                  "rental_duration": "{{ifempty(1.jsonResponse.state_rental_duration; 50.rental_duration)}}"
+                },
+                "overwrite": true
+              },
+              "module": "datastore:AddRecord",
+              "onerror": [
+                {
+                  "id": 56,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 1050
+                    }
+                  },
+                  "parameters": {}
+                }
+              ],
+              "version": 1,
+              "metadata": {
+                "name": "Persist dialogue state",
+                "designer": {
+                  "x": 1800,
+                  "y": 900
+                }
+              },
+              "parameters": {
+                "datastore": 129363
+              }
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 500
+        }
+      }
+    }
+  ],
+  "name": "[DEV] Luxservice AI Agent",
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": true,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "scheduling": {
+    "type": "immediately",
+    "maximum_runs_per_minute": 100
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "name": "[DEV] calculate_rental_quote",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "scenario-service:StartSubscenario",
+      "version": 2,
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "interface": [
+          {
+            "name": "car_row_number",
+            "type": "number",
+            "required": true,
+            "description": "The row_number of the car from a previous search_catalog result. Required -- never guess it."
+          },
+          {
+            "name": "rental_date",
+            "type": "text",
+            "required": false,
+            "description": "Free-text dates the client gave, e.g. 'з 2 по 10 жовтня'. Leave empty if only a duration was given."
+          },
+          {
+            "name": "rental_duration",
+            "type": "text",
+            "required": false,
+            "description": "Free-text duration the client gave, e.g. '3 доби', '35 діб'. Leave empty if dates were given instead."
+          },
+          {
+            "name": "language",
+            "type": "text",
+            "required": false,
+            "description": "uk | ru | en"
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:getSheetContent",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": 7641895
+      },
+      "mapper": {
+        "select": "map",
+        "spreadsheetId": "1thzqT25nwcUKHh-DIHxrgSuqwe0tacJ-Tq0YCQNJqbw",
+        "sheetId": "Авто LuxServis",
+        "range": "A{{var.input.car_row_number}}:V{{var.input.car_row_number}}",
+        "includesHeaders": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        },
+        "name": "Fetch the car's full row (rates + minimum_days)"
+      },
+      "onerror": [
+        {
+          "id": 10,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "module": "builtin:BasicAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2
+      },
+      "mapper": {
+        "car_name": "{{2.`0`}}",
+        "minimum_days": "{{2.`7`}}",
+        "rate_1_3": "{{2.`17`}}",
+        "rate_4_12": "{{2.`18`}}",
+        "rate_13_29": "{{2.`19`}}",
+        "rate_30_plus": "{{2.`20`}}",
+        "deposit": "{{2.`21`}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 450,
+          "y": 0
+        },
+        "name": "Collect car row into one bundle"
+      }
+    },
+    {
+      "id": 3,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] calculate_rental_quote: input.rows is the aggregated (0 or 1 item) car row from getSheetContent;\n// this adapter maps it onto the flat car_name/minimum_days/rate_*/deposit fields quote_builder.js expects,\n// then delegates to the inlined rental_calculator.js + period_parser.js + quote_builder.js logic verbatim.\nconst __car = ((input.rows || [])[0]) || {};\nconst __quoteInput = Object.assign({}, input, {\n  car_name: __car.car_name,\n  minimum_days: __car.minimum_days,\n  rate_1_3: __car.rate_1_3,\n  rate_4_12: __car.rate_4_12,\n  rate_13_29: __car.rate_13_29,\n  rate_30_plus: __car.rate_30_plus,\n  deposit: __car.deposit,\n});\nreturn (function (input) {\nconst calculateRental = (input) => {\nconst parseJson = (value, fallback) => {\n  if (value == null || value === \"\") return fallback;\n  if (typeof value === \"object\") return value;\n  try {\n    return JSON.parse(String(value));\n  } catch (_) {\n    return fallback;\n  }\n};\n\nconst request = parseJson(input.request_json, null);\nconst carCatalog = Array.isArray(input.car_catalog) ? input.car_catalog : [];\nconst servicesCatalog = Array.isArray(input.services_catalog) ? input.services_catalog : [];\nconst errors = [];\nconst warnings = [];\n\nconst clean = (value) => String(value ?? \"\").trim();\nconst roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;\nconst finiteNumber = (value) => {\n  if (value === null || value === undefined || clean(value) === \"\") return null;\n  const number = Number(value);\n  return Number.isFinite(number) ? number : null;\n};\nconst moneyNumber = (value) => {\n  const direct = finiteNumber(value);\n  if (direct != null) return direct;\n  const text = clean(value).replace(/\\u00a0/gu, \" \");\n  const match = text.match(/^(-?\\d[\\d ]*(?:[.,]\\d+)?)\\s*(?:грн\\.?(?:\\s*\\/\\s*доба)?|UAH|₴)?$/iu);\n  if (!match) return null;\n  const number = Number(match[1].replace(/\\s/gu, \"\").replace(\",\", \".\"));\n  return Number.isFinite(number) ? number : null;\n};\nconst minimumDaysNumber = (value) => {\n  if (value === null || value === undefined || clean(value) === \"\") return 1;\n  const direct = finiteNumber(value);\n  if (direct != null) return Number.isSafeInteger(direct) ? direct : null;\n  const match = clean(value).match(/^(\\d+)\\s*(?:доба|доби|діб|day|days)(?:\\s|;|$)/iu);\n  return match ? Number(match[1]) : null;\n};\nconst addError = (field, message) => errors.push({ field, message });\nconst addWarning = (code, message) => warnings.push({ code, message });\n\nif (!request || typeof request !== \"object\" || Array.isArray(request)) {\n  addError(\"request_json\", \"Передайте валідний JSON-об’єкт запиту.\");\n}\n\nconst normalizedKey = (value) => clean(value).toLocaleLowerCase(\"uk-UA\");\nconst isActive = (value) => value === true || [\"true\", \"1\", \"так\", \"yes\"].includes(normalizedKey(value));\n\nconst data = request && typeof request === \"object\" && !Array.isArray(request) ? { ...request } : {};\nconst carRows = carCatalog.filter((row) => row && typeof row === \"object\" && !Array.isArray(row));\nconst hasExplicitPricing = data.rates && typeof data.rates === \"object\";\nif (carRows.length > 0 && !clean(data.car_name) && !hasExplicitPricing) {\n  addError(\"car_name\", \"Вкажіть точну назву автомобіля для пошуку тарифів у каталозі.\");\n}\nif (carRows.length > 0 && clean(data.car_name)) {\n  const matches = carRows.filter((row) => normalizedKey(row.car_name) === normalizedKey(data.car_name));\n  if (matches.length === 0) {\n    addError(\"car_name\", \"Автомобіль з такою точною назвою не знайдено в каталозі.\");\n  } else if (matches.length > 1) {\n    addError(\"car_name\", \"У каталозі знайдено кілька автомобілів з однаковою назвою. Потрібне уточнення менеджера.\");\n  } else {\n    const car = matches[0];\n    data.car_name = clean(car.car_name);\n    data.minimum_days = car.minimum_days;\n    data.rates = {\n      \"1_3\": car.rate_1_3,\n      \"4_12\": car.rate_4_12,\n      \"13_29\": car.rate_13_29,\n      \"30_plus\": car.rate_30_plus\n    };\n    data.deposit = car.deposit;\n    data.pricing_version = clean(data.pricing_version) || \"google-sheet:Авто LuxServis\";\n    if (!clean(data.pricing_mode)) {\n      const hasDailyRate = Object.values(data.rates).some((value) => clean(value) !== \"\");\n      data.pricing_mode = hasDailyRate ? \"per_day\" : \"per_km_with_driver\";\n    }\n  }\n}\n\nconst serviceRows = servicesCatalog.filter((row) => row && typeof row === \"object\" && !Array.isArray(row));\nif (data.services != null) {\n  if (!Array.isArray(data.services)) {\n    addError(\"services\", \"services має бути масивом вибраних послуг.\");\n  } else if (serviceRows.length === 0) {\n    addError(\"services\", \"Каталог Rental services недоступний або порожній.\");\n  } else {\n    const servicesByCode = new Map();\n    serviceRows.forEach((row) => {\n      const code = normalizedKey(row.code);\n      if (!code) return;\n      if (servicesByCode.has(code)) {\n        addError(\"services_catalog.code\", `У каталозі дублюється код послуги ${clean(row.code)}.`);\n        return;\n      }\n      servicesByCode.set(code, row);\n    });\n    const delivery = [];\n    const extras = [];\n    data.services.forEach((selection, index) => {\n      const item = typeof selection === \"string\" ? { code: selection } : selection;\n      const path = `services[${index}]`;\n      if (!item || typeof item !== \"object\" || Array.isArray(item)) {\n        addError(path, \"Вибрана послуга має бути кодом або об’єктом.\");\n        return;\n      }\n      const row = servicesByCode.get(normalizedKey(item.code));\n      if (!row) {\n        addError(`${path}.code`, `Послугу ${clean(item.code) || \"(порожньо)\"} не знайдено в каталозі.`);\n        return;\n      }\n      if (!isActive(row.active)) {\n        addError(`${path}.code`, `Послуга ${clean(row.code)} зараз неактивна.`);\n        return;\n      }\n      const category = normalizedKey(row.category);\n      if (![\"delivery\", \"extra\"].includes(category)) {\n        addError(\"services_catalog.category\", `Для послуги ${clean(row.code)} вкажіть category delivery або extra.`);\n        return;\n      }\n      const charge = {\n        code: clean(row.code),\n        label: clean(row.name || row.code),\n        pricing_unit: normalizedKey(row.pricing_unit),\n        unit_price: row.price,\n        quantity: item.quantity == null ? 1 : item.quantity\n      };\n      if (item.billable_units != null) charge.billable_units = item.billable_units;\n      (category === \"delivery\" ? delivery : extras).push(charge);\n    });\n    data.delivery = delivery;\n    data.extras = extras;\n  }\n}\n\nconst currency = clean(data.currency || \"UAH\").toUpperCase();\nconst pricingMode = clean(data.pricing_mode || \"per_day\").toLowerCase();\nconst language = [\"uk\", \"ru\", \"en\"].includes(clean(data.language).toLowerCase())\n  ? clean(data.language).toLowerCase()\n  : \"uk\";\nconst minimumDays = minimumDaysNumber(data.minimum_days);\n\nif (currency !== \"UAH\") addError(\"currency\", \"Перша версія калькулятора підтримує лише UAH.\");\nif (pricingMode !== \"per_day\") {\n  addError(\n    \"pricing_mode\",\n    \"Добовий Rental Calculator не розраховує тарифи за кілометр або оренду з водієм. Потрібне підтвердження менеджера.\"\n  );\n}\nif (minimumDays == null || minimumDays < 1) {\n  addError(\"minimum_days\", \"Мінімальний строк має бути цілим числом або текстом на кшталт «1 доба без водія».\");\n}\n\nconst parseDateTime = (value, field) => {\n  const text = clean(value);\n  if (!text) return null;\n  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d{2}:\\d{2})$/u.test(text)) {\n    addError(field, \"Дата й час мають бути в ISO 8601 із часовим поясом.\");\n    return null;\n  }\n  const timestamp = Date.parse(text);\n  if (!Number.isFinite(timestamp)) {\n    addError(field, \"Некоректна дата або час.\");\n    return null;\n  }\n  return { text, timestamp };\n};\n\nconst pickup = parseDateTime(data.pickup_datetime, \"pickup_datetime\");\nconst returnAt = parseDateTime(data.return_datetime, \"return_datetime\");\nlet durationHours = null;\nlet rentalDays = null;\nlet durationSource = \"\";\n\nif (pickup || returnAt) {\n  if (!pickup) addError(\"pickup_datetime\", \"Для періоду оренди потрібні дата й час отримання.\");\n  if (!returnAt) addError(\"return_datetime\", \"Для періоду оренди потрібні дата й час повернення.\");\n  if (pickup && returnAt) {\n    if (returnAt.timestamp <= pickup.timestamp) {\n      addError(\"return_datetime\", \"Повернення має бути пізніше за отримання.\");\n    } else {\n      durationHours = (returnAt.timestamp - pickup.timestamp) / 3600000;\n      rentalDays = Math.max(1, Math.ceil(durationHours / 24));\n      durationSource = \"date_duration\";\n    }\n  }\n} else {\n  const statedQuantity = finiteNumber(data.stated_quantity);\n  const statedUnit = clean(data.stated_unit).toLowerCase();\n  if (statedQuantity == null || statedQuantity <= 0) {\n    addError(\"stated_quantity\", \"Вкажіть додатну кількість діб/годин або повний період оренди.\");\n  }\n  if (!['day', 'hour'].includes(statedUnit)) {\n    addError(\"stated_unit\", \"Одиниця оренди має бути day або hour.\");\n  }\n  if (statedQuantity != null && statedQuantity > 0 && ['day', 'hour'].includes(statedUnit)) {\n    durationHours = statedUnit === \"hour\" ? statedQuantity : statedQuantity * 24;\n    rentalDays = Math.max(1, Math.ceil(durationHours / 24));\n    durationSource = statedUnit === \"hour\" ? \"stated_hours\" : \"stated_days\";\n  }\n}\n\nconst billableDays = rentalDays == null ? null : Math.max(minimumDays, rentalDays);\nif (rentalDays != null && billableDays > rentalDays) {\n  addWarning(\n    \"minimum_days_applied\",\n    `Фактичний строк ${rentalDays} діб, але застосовано мінімум ${billableDays} діб.`\n  );\n}\n\nconst tariffBands = [\n  { code: \"1_3\", label: \"1–3\", min: 1, max: 3 },\n  { code: \"4_12\", label: \"4–12\", min: 4, max: 12 },\n  { code: \"13_29\", label: \"13–29\", min: 13, max: 29 },\n  { code: \"30_plus\", label: \"30+\", min: 30, max: Number.POSITIVE_INFINITY }\n];\nconst rates = data.rates && typeof data.rates === \"object\" && !Array.isArray(data.rates)\n  ? data.rates\n  : {};\nconst normalizedRates = {};\nif (pricingMode === \"per_day\") {\n  if (!data.rates || typeof data.rates !== \"object\" || Array.isArray(data.rates)) {\n    addError(\"rates\", \"Передайте об’єкт тарифів 1_3, 4_12, 13_29 і 30_plus.\");\n  } else {\n    tariffBands.forEach((band) => {\n      const value = moneyNumber(rates[band.code]);\n      if (value == null || value <= 0) {\n        addError(\n          `rates.${band.code}`,\n          `Не задано додатний тариф для діапазону ${band.label} діб.`\n        );\n      } else {\n        normalizedRates[band.code] = roundMoney(value);\n      }\n    });\n  }\n}\nconst selectedBand = billableDays == null\n  ? null\n  : tariffBands.find((band) => billableDays >= band.min && billableDays <= band.max) || null;\nconst dailyRate = selectedBand ? normalizedRates[selectedBand.code] ?? null : null;\n\nconst depositProvided = data.deposit !== null && data.deposit !== undefined && clean(data.deposit) !== \"\";\nconst depositValue = moneyNumber(data.deposit);\nlet deposit = null;\nif (pricingMode === \"per_day\") {\n  if (!depositProvided) {\n    addWarning(\"deposit_missing\", \"Депозит не заповнений у таблиці; його уточнить менеджер.\");\n  } else if (depositValue == null) {\n    addError(\"deposit\", \"Депозит має бути числом у UAH.\");\n  } else if (depositValue < 0) {\n    addError(\"deposit\", \"Депозит не може бути від’ємним.\");\n  } else {\n    deposit = roundMoney(depositValue);\n  }\n}\n\nconst calculateChargeItems = (itemsValue, field, allowedUnits) => {\n  if (itemsValue == null || itemsValue === \"\") return { items: [], total: 0 };\n  if (!Array.isArray(itemsValue)) {\n    addError(field, `${field} має бути масивом.`);\n    return { items: [], total: 0 };\n  }\n  const items = [];\n  let total = 0;\n  itemsValue.forEach((item, index) => {\n    const path = `${field}[${index}]`;\n    if (!item || typeof item !== \"object\" || Array.isArray(item)) {\n      addError(path, \"Елемент має бути об’єктом.\");\n      return;\n    }\n    const code = clean(item.code);\n    const label = clean(item.label || item.code);\n    const pricingUnit = clean(item.pricing_unit || \"per_unit\").toLowerCase();\n    const unitPrice = moneyNumber(item.unit_price);\n    const quantityValue = finiteNumber(item.quantity);\n    const quantity = quantityValue == null ? 1 : quantityValue;\n    const explicitBillableUnits = finiteNumber(item.billable_units);\n\n    if (!code) addError(`${path}.code`, \"Вкажіть код нарахування.\");\n    if (!allowedUnits.includes(pricingUnit)) {\n      addError(`${path}.pricing_unit`, `Непідтримувана одиниця ${pricingUnit || \"(порожньо)\"}.`);\n    }\n    if (unitPrice == null || unitPrice < 0) addError(`${path}.unit_price`, \"Ціна має бути числом від 0.\");\n    if (!Number.isFinite(quantity) || quantity <= 0) addError(`${path}.quantity`, \"Кількість має бути більшою за 0.\");\n\n    let multiplier = 1;\n    if (pricingUnit === \"per_day\") multiplier = billableDays || 0;\n    if (pricingUnit === \"per_hour\") {\n      if (explicitBillableUnits == null || explicitBillableUnits <= 0) {\n        addError(`${path}.billable_units`, \"Для погодинкової послуги вкажіть додатні billable_units.\");\n        multiplier = 0;\n      } else {\n        multiplier = explicitBillableUnits;\n      }\n    }\n    if (pricingUnit === \"per_unit\" || pricingUnit === \"per_rental\") multiplier = 1;\n\n    if (\n      code && allowedUnits.includes(pricingUnit) && unitPrice != null && unitPrice >= 0 &&\n      Number.isFinite(quantity) && quantity > 0 && multiplier > 0\n    ) {\n      const lineTotal = roundMoney(unitPrice * quantity * multiplier);\n      items.push({\n        code,\n        label: label || code,\n        pricing_unit: pricingUnit,\n        quantity,\n        billable_units: multiplier,\n        unit_price: roundMoney(unitPrice),\n        line_total: lineTotal\n      });\n      total = roundMoney(total + lineTotal);\n    }\n  });\n  return { items, total };\n};\n\nconst delivery = calculateChargeItems(data.delivery, \"delivery\", [\"per_unit\", \"per_rental\"]);\nconst extras = calculateChargeItems(data.extras, \"extras\", [\"per_unit\", \"per_rental\", \"per_day\", \"per_hour\"]);\n\nconst rentalSubtotal = billableDays != null && dailyRate != null && dailyRate > 0\n  ? roundMoney(billableDays * dailyRate)\n  : null;\nconst estimatedTotal = rentalSubtotal == null\n  ? null\n  : roundMoney(rentalSubtotal + delivery.total + extras.total);\nconst amountWithDeposit = estimatedTotal == null || deposit == null\n  ? null\n  : roundMoney(estimatedTotal + deposit);\n\nconst copy = {\n  uk: {\n    title: \"Попередній розрахунок оренди\",\n    car: \"Авто\",\n    period: \"Строк\",\n    days: \"діб\",\n    billed: \"До розрахунку\",\n    tariff: \"Тариф\",\n    rental: \"Оренда\",\n    delivery: \"Доставка\",\n    extras: \"Додаткові послуги\",\n    total: \"Орієнтовна вартість послуг\",\n    deposit: \"Повертається депозит\",\n    depositTbd: \"Депозит: уточнить менеджер\",\n    due: \"Сума коштів на старті\",\n    blocked: \"Не вдалося сформувати попередній розрахунок. Дані та умови має уточнити менеджер.\",\n    disclaimer: \"Остаточну вартість, депозит і наявність автомобіля підтвердить менеджер.\"\n  },\n  ru: {\n    title: \"Предварительный расчет аренды\",\n    car: \"Автомобиль\",\n    period: \"Срок\",\n    days: \"суток\",\n    billed: \"К расчету\",\n    tariff: \"Тариф\",\n    rental: \"Аренда\",\n    delivery: \"Доставка\",\n    extras: \"Дополнительные услуги\",\n    total: \"Ориентировочная стоимость услуг\",\n    deposit: \"Возвратный депозит\",\n    depositTbd: \"Депозит: уточнит менеджер\",\n    due: \"Сумма средств на старте\",\n    blocked: \"Не удалось сформировать предварительный расчет. Данные и условия должен уточнить менеджер.\",\n    disclaimer: \"Окончательную стоимость, депозит и наличие автомобиля подтвердит менеджер.\"\n  },\n  en: {\n    title: \"Preliminary rental estimate\",\n    car: \"Car\",\n    period: \"Duration\",\n    days: \"days\",\n    billed: \"Billable\",\n    tariff: \"Rate\",\n    rental: \"Rental\",\n    delivery: \"Delivery\",\n    extras: \"Additional services\",\n    total: \"Estimated service total\",\n    deposit: \"Refundable deposit\",\n    depositTbd: \"Deposit: a manager will confirm\",\n    due: \"Funds required at pickup\",\n    blocked: \"A preliminary estimate could not be prepared. A manager must confirm the missing details and terms.\",\n    disclaimer: \"A manager will confirm the final price, deposit, and vehicle availability.\"\n  }\n}[language];\n\nconst formatMoney = (value) => {\n  const locale = language === \"uk\" ? \"uk-UA\" : language === \"ru\" ? \"ru-RU\" : \"en-US\";\n  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)} ${currency}`;\n};\n\nlet offerText = \"\";\nif (errors.length === 0 && rentalSubtotal != null && selectedBand) {\n  const lines = [\n    copy.title,\n    \"\",\n    `${copy.car}: ${clean(data.car_name) || clean(data.car_id) || \"—\"}`,\n    `${copy.period}: ${rentalDays} ${copy.days}`\n  ];\n  if (billableDays !== rentalDays) lines.push(`${copy.billed}: ${billableDays} ${copy.days}`);\n  lines.push(`${copy.tariff} ${selectedBand.label}: ${formatMoney(dailyRate)}/${language === \"en\" ? \"day\" : language === \"ru\" ? \"сутки\" : \"доба\"}`);\n  lines.push(`${copy.rental}: ${formatMoney(rentalSubtotal)}`);\n  if (delivery.total > 0) lines.push(`${copy.delivery}: ${formatMoney(delivery.total)}`);\n  if (extras.total > 0) lines.push(`${copy.extras}: ${formatMoney(extras.total)}`);\n  lines.push(`${copy.total}: ${formatMoney(estimatedTotal)}`);\n  if (deposit == null) {\n    lines.push(copy.depositTbd);\n  } else {\n    lines.push(`${copy.deposit}: ${formatMoney(deposit)}`);\n    lines.push(`${copy.due}: ${formatMoney(amountWithDeposit)}`);\n  }\n  lines.push(\"\", copy.disclaimer);\n  offerText = lines.join(\"\\n\");\n}\nif (errors.length > 0) offerText = copy.blocked;\n\nconst quote = errors.length === 0 ? {\n  schema_version: \"1.1\",\n  status: \"calculated\",\n  car_id: clean(data.car_id) || null,\n  car_name: clean(data.car_name) || null,\n  currency,\n  pricing_mode: pricingMode,\n  rule_version: clean(data.rule_version) || \"24h-round-up-tariff-v2\",\n  pricing_version: clean(data.pricing_version) || null,\n  duration_source: durationSource,\n  duration_hours: durationHours == null ? null : roundMoney(durationHours),\n  rental_days: rentalDays,\n  minimum_days: minimumDays,\n  billable_days: billableDays,\n  tariff_band: selectedBand.code,\n  tariff_label: selectedBand.label,\n  daily_rate: roundMoney(dailyRate),\n  rental_subtotal: rentalSubtotal,\n  delivery_items: delivery.items,\n  delivery_total: delivery.total,\n  extra_items: extras.items,\n  extras_total: extras.total,\n  estimated_total: estimatedTotal,\n  deposit,\n  amount_with_deposit: amountWithDeposit,\n  warnings\n} : null;\n\nreturn {\n  status: errors.length === 0 ? \"calculated\" : \"blocked\",\n  quote_json: quote ? JSON.stringify(quote) : \"null\",\n  offer_text: offerText,\n  errors_json: JSON.stringify(errors),\n  warnings_json: JSON.stringify(warnings)\n};\n\n};\n\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst monthStems = [\n  [\"січ\", \"январ\", \"jan\"], [\"лют\", \"феврал\", \"feb\"], [\"берез\", \"март\", \"mar\"],\n  [\"квіт\", \"апрел\", \"apr\"], [\"трав\", \"мая\", \"may\", \"май\"], [\"черв\", \"июн\", \"jun\"],\n  [\"лип\", \"июл\", \"jul\"], [\"серп\", \"август\", \"aug\"], [\"верес\", \"сентябр\", \"sep\"],\n  [\"жовт\", \"октябр\", \"oct\"], [\"листоп\", \"ноябр\", \"nov\"], [\"груд\", \"декабр\", \"dec\"]\n];\nconst monthFromWord = (word) => {\n  const w = word.toLocaleLowerCase(\"uk-UA\");\n  const index = monthStems.findIndex((stems) => stems.some((stem) => w.startsWith(stem)));\n  return index === -1 ? null : index + 1;\n};\n\nconst daysBetween = (a, b) => Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);\nconst validDate = ({ y, m, d }) => {\n  const date = new Date(Date.UTC(y, m - 1, d));\n  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;\n};\n\n// «з 2 по 10 вересня» -> 8 діб: кінцева дата мінус початкова (повернення в той самий час).\nconst periodDaysFromDates = (text, todayIso) => {\n  const today = new Date(clean(todayIso));\n  if (!Number.isFinite(today.getTime())) return null;\n  const todayDate = { y: today.getUTCFullYear(), m: today.getUTCMonth() + 1, d: today.getUTCDate() };\n\n  let source = text.toLocaleLowerCase(\"uk-UA\").replace(/\\d{1,2}:\\d{2}/gu, \" \");\n  let explicitYear = null;\n  source = source.replace(/\\b(20\\d{2})\\b/gu, (_, year) => {\n    explicitYear = Number(year);\n    return \" \";\n  });\n\n  const tokens = [];\n  // Місяць може стояти після числа («20 вересня») або перед ним («September 20», англійський порядок).\n  const pattern = /(\\d{1,2})\\s*[./]\\s*(\\d{1,2})(?:\\s*[./]\\s*\\d{2,4})?|(?:([a-zа-яіїєґё]{3,})\\.?\\s*)?(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*([a-zа-яіїєґё]+))?/giu;\n  let match;\n  while ((match = pattern.exec(source)) !== null) {\n    if (match[1] !== undefined) {\n      tokens.push({ d: Number(match[1]), m: Number(match[2]) });\n    } else {\n      const month = (match[3] ? monthFromWord(match[3]) : null) ?? (match[5] ? monthFromWord(match[5]) : null);\n      tokens.push({ d: Number(match[4]), m: month });\n    }\n  }\n  if (tokens.length !== 2) return null;\n  // Місяць, названий один раз («September 20–25»), поширюємо на обидві дати лише за явного маркера діапазону.\n  const rangeMarker = /\\d\\s*(?:st|nd|rd|th)?\\s*(?:[-–—]|to|until|till|through)\\s*\\d/u.test(source);\n  if (tokens[1].m == null && tokens[0].m != null && rangeMarker) tokens[1].m = tokens[0].m;\n  if (tokens[1].m == null) return null;\n  if (tokens[0].m == null) tokens[0].m = tokens[1].m;\n\n  let startYear = explicitYear ?? todayDate.y;\n  let start = { y: startYear, m: tokens[0].m, d: tokens[0].d };\n  if (!validDate(start)) return null;\n  if (explicitYear == null && daysBetween(todayDate, start) < 0) start = { ...start, y: startYear + 1 };\n  let end = { y: start.y, m: tokens[1].m, d: tokens[1].d };\n  if (!validDate(end)) return null;\n  if (daysBetween(start, end) <= 0) end = { ...end, y: end.y + 1 };\n  if (!validDate(end)) return null;\n  return daysBetween(start, end);\n};\n\nconst wordNumbers = {\n  одну: 1, одна: 1, один: 1, два: 2, дві: 2, двое: 2, три: 3, чотири: 4, четыре: 4, \"п'ять\": 5, \"п’ять\": 5, пять: 5,\n  шість: 6, шесть: 6, сім: 7, семь: 7, вісім: 8, восемь: 8, \"дев'ять\": 9, \"дев’ять\": 9, девять: 9, десять: 10\n};\nconst durationFromText = (value) => {\n  const text = clean(value).toLocaleLowerCase(\"uk-UA\");\n  if (!text) return null;\n  if (/\\d\\s*[-–—]\\s*\\d/u.test(text)) return null;\n  const numeric = (raw) => {\n    const n = Number(raw);\n    return Number.isFinite(n) && n > 0 ? n : (wordNumbers[raw] ?? null);\n  };\n  let m = text.match(/(\\d+(?:[.,]\\d+)?|[а-яіїєґё'’]+)\\s*(тижн\\S*|недел\\S*|weeks?)/iu);\n  if (m) {\n    const n = numeric(m[1].replace(\",\", \".\"));\n    if (n != null) return { quantity: n * 7, unit: \"day\" };\n  }\n  m = text.match(/(\\d+(?:[.,]\\d+)?|[а-яіїєґё'’]+)\\s*(діб\\S*|дн\\S*|дне\\S*|ден\\S*|доб\\S*|сут\\S*|days?)/iu);\n  if (m) {\n    const n = numeric(m[1].replace(\",\", \".\"));\n    if (n != null) return { quantity: n, unit: \"day\" };\n  }\n  m = text.match(/(\\d+(?:[.,]\\d+)?|[а-яіїєґё'’]+)\\s*(год\\S*|час\\S*|hours?)/iu);\n  if (m) {\n    const n = numeric(m[1].replace(\",\", \".\"));\n    if (n != null) return { quantity: n, unit: \"hour\" };\n  }\n  if (/^(на\\s+)?(одну\\s+)?(добу|доба|сутки|суток|day)$/iu.test(text)) return { quantity: 1, unit: \"day\" };\n  if (/^(на\\s+)?(тиждень|неделю|week)$/iu.test(text)) return { quantity: 7, unit: \"day\" };\n  return null;\n};\n\n// Тривалість, названа клієнтом у поточному повідомленні (лише доби/тижні; «через 3 дні» — це зсув старту, а не строк).\nconst durationFromMessage = (value) => {\n  const text = clean(value).toLocaleLowerCase(\"uk-UA\");\n  if (!text) return null;\n  const pattern = /(\\d+(?:[.,]\\d+)?|[а-яіїєґё'’]+)\\s*(тижн\\S*|недел\\S*|weeks?|діб\\S*|дн\\S*|дне\\S*|ден\\S*|доб\\S*|сут\\S*|days?)/giu;\n  let match;\n  while ((match = pattern.exec(text)) !== null) {\n    const before = text.slice(Math.max(0, match.index - 14), match.index);\n    if (/(?:через|після|за|спустя|after|in)\\s*$/iu.test(before)) continue;\n    const raw = match[1].replace(\",\", \".\");\n    const number = Number(raw);\n    const quantity = Number.isFinite(number) && number > 0 ? number : (wordNumbers[raw] ?? null);\n    if (quantity == null) continue;\n    const isWeek = /^(тижн|недел|week)/iu.test(match[2]);\n    return { quantity: isWeek ? quantity * 7 : quantity, unit: \"day\" };\n  }\n  return null;\n};\n\n\nconst language = [\"uk\", \"ru\", \"en\"].includes(clean(input.language).toLowerCase())\n  ? clean(input.language).toLowerCase()\n  : \"uk\";\n\nconst noQuote = (reason) => ({ status: \"skipped\", reason, quote_text: \"\", quote_json: \"null\" });\n\nconst fromDates = periodDaysFromDates(clean(input.rental_date), input.now_iso);\nconst fromDuration = durationFromText(input.rental_duration);\nconst period = fromDates != null && fromDates >= 1 && fromDates <= 365\n  ? { quantity: fromDates, unit: \"day\" }\n  : fromDuration;\n\nif (!clean(input.car_name)) return noQuote(\"no_car\");\nif (!period) return noQuote(\"no_period\");\n\nconst request = {\n  car_name: clean(input.car_name),\n  stated_quantity: period.quantity,\n  stated_unit: period.unit,\n  language,\n  currency: \"UAH\"\n};\nconst carRow = {\n  car_name: clean(input.car_name),\n  minimum_days: input.minimum_days,\n  rate_1_3: input.rate_1_3,\n  rate_4_12: input.rate_4_12,\n  rate_13_29: input.rate_13_29,\n  rate_30_plus: input.rate_30_plus,\n  deposit: input.deposit\n};\n\nlet result;\ntry {\n  result = calculateRental({ request_json: JSON.stringify(request), car_catalog: [carRow], services_catalog: [] });\n} catch (_) {\n  return noQuote(\"calculator_error\");\n}\nif (result.status !== \"calculated\") return noQuote(\"calculator_blocked\");\nreturn {\n  status: \"calculated\",\n  reason: \"\",\n  quote_text: result.offer_text,\n  quote_json: result.quote_json\n};\n\n})(__quoteInput);\n",
+        "input": [
+          {
+            "name": "rows",
+            "value": "{{5.array}}"
+          },
+          {
+            "name": "rental_date",
+            "value": "{{var.input.rental_date}}"
+          },
+          {
+            "name": "rental_duration",
+            "value": "{{var.input.rental_duration}}"
+          },
+          {
+            "name": "language",
+            "value": "{{var.input.language}}"
+          },
+          {
+            "name": "now_iso",
+            "value": "{{formatDate(now; \"YYYY-MM-DD\")}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        },
+        "name": "Calculate quote (rental_calculator+period_parser inlined)"
+      }
+    },
+    {
+      "id": 4,
+      "module": "scenario-service:ReturnData",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "tool_output": {
+          "status": "{{3.result.status}}",
+          "reason": "{{3.result.reason}}",
+          "quote_text": "{{3.result.quote_text}}",
+          "quote_json": "{{3.result.quote_json}}"
+        }
+      },
+      "metadata": {
+        "expect": [
+          {
+            "name": "tool_output",
+            "type": "dynamicCollection",
+            "label": ""
+          }
+        ],
+        "restore": {},
+        "designer": {
+          "x": 900,
+          "y": 0
+        }
+      }
+    }
+  ]
+}

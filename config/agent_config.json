@@ -54,6 +54,16 @@
     "unused_sync_scenario_id": 7583941,
     "note": "Dedicated DEV FAQ (owner decision 2026-09-24), NOT the legacy FAQ sheet. Same Drive folder/owner as the catalog, so Google connection 7641895 should see it (verify on first filterRows). Tab name came from CSV import -- read it via listSheets before wiring. Source of truth after creation is the sheet, not the seed CSV. Design: context/Knowledge_Layer_Design.md"
   },
+  "leads": {
+    "spreadsheet_id": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
+    "spreadsheet_name": "Leads LuxServis DEV",
+    "sheet_tab": "Untitled",
+    "status": "created_2026-09-29",
+    "google_connection_id": 7641895,
+    "columns": { "A": "created_at", "B": "lead_key (chat_id|car_name|period)", "C": "chat_id", "D": "client_name", "E": "client_phone", "F": "car_name", "G": "car_price", "H": "car_deposit", "I": "period", "J": "pickup_location", "K": "lead_status", "L": "last_message", "M": "updated_at" },
+    "submit_lead_scenario_id": 7674433,
+    "note": "New dedicated DEV sheet (owner decision 2026-09-29), created in the same 'LuxServis' Drive folder as the catalog/FAQ sheets -- NOT the legacy production Leads sheet (1ZR7gpVratdOUFli1dWQ-DCPojTbS-FCLljQG0QJMiLo), which is never touched by this project. addRow uses valueInputOption RAW (not USER_ENTERED) so phone numbers keep a leading '+' instead of being coerced to a number."
+  },
   "handoff": {
     "scenario_id": 7614599,
     "scenario_name": "[DEV] handoff_to_manager",
@@ -79,8 +89,8 @@
   },
   "tools": [
     { "name": "search_catalog", "status": "live_merged_2026-09-23", "purpose": "The ONLY catalog tool now (pick_random_cars merged into it 2026-09-23 to cut LLM round-trips per turn from 3 to 2 -- see PROJECT_MEMORY.md cost incident). Scenario tool in main DEV scenario 7506207: calls scenario 7550090 ([DEV] search_catalog (trimmed), see make/DEV/DEV_search_catalog_trimmed.blueprint.json) through scenario-service:CallSubscenario. Inputs: search_tag (required, one word), min_seats (optional), count (optional, default 3), exclude (optional array of row_number). Filters, excludes and randomly picks (Fisher-Yates) server-side in one call; returns tool_output.picked / tool_output.picked_count." },
-    { "name": "calculate_rental_quote", "status": "planned", "purpose": "Deterministic quote (rental_calculator.js + quote_builder.js + period_parser.js -- all in make/modules/, not yet wired as a tool)" },
-    { "name": "submit_lead", "status": "planned", "purpose": "Write lead to Sheets and notify manager; idempotent" },
+    { "name": "calculate_rental_quote", "status": "live_2026-09-25", "purpose": "Scenario 7620253 via CallSubscenario. Inputs: car_row_number (from a prior search_catalog result), rental_date OR rental_duration (free text), language. Fetches the car's full row (google-sheets:getSheetContent by row_number, through a BasicAggregator -- see AGENTS.md 19) for rate_1_3/4_12/13_29/30_plus + minimum_days + deposit, then runs the inlined rental_calculator.js + period_parser.js (ported from legacy, make/modules/calculate_rental_quote_code.js). Returns tool_output.status (calculated|skipped) + quote_text (relayed verbatim, never recomputed by the model) + quote_json." },
+    { "name": "submit_lead", "status": "live_2026-09-29", "purpose": "Scenario 7674433 via CallSubscenario. Writes/dedups the client's lead into a NEW dedicated Google Sheet 'Leads LuxServis DEV' (1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk, tab 'Untitled') -- not the legacy production Leads sheet. Idempotency key lead_key = chat_id|car_name|period, checked via filterRows + code (AGENTS.md 20: BasicAggregator on 0 feeder matches still emits a length-1 array of nulls, must key existence check on a field like row_number that's only non-null for a real match). Required fields (client_phone, car_name, period) validated inside the tool -> status=invalid + missing_fields, not a hard error. Inputs: chat_id (service line), client_name, client_phone, car_name, car_price, car_deposit, period, pickup_location, last_message. Returns tool_output.status: created|exists|invalid." },
     { "name": "faq_lookup", "status": "live_2026-09-24", "purpose": "Scenario 7583978 via CallSubscenario in 7506207 and harness 7560795. Inputs query + language; small-model matcher over the FAQ sheet returns ids; answers verbatim from the sheet (answer_ru for ru); match found|none. Design: context/Knowledge_Layer_Design.md" },
     { "name": "request_manager", "status": "live_2026-09-25", "purpose": "Scenario 7614599 via CallSubscenario. Agent fills reason, summary, client_messages, phone, chat_id (from a systemPrompt service line); the scenario verifies chat_id via Telegram getChat and takes name/username from Telegram. Posts to manager_group_chat_id; returns tool_output.sent yes|no. Replaces the unreliable handoff_to_manager flag. Design: context/Handoff_Design.md" }
   ]
