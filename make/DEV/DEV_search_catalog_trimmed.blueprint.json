@@ -65,6 +65,30 @@
               "o": "text:contain:ci",
               "b": "актив"
             }
+          ],
+          [
+            {
+              "a": "N",
+              "o": "text:contain:ci",
+              "b": "{{var.input.search_tag}}"
+            },
+            {
+              "a": "K",
+              "o": "text:contain:ci",
+              "b": "актив"
+            }
+          ],
+          [
+            {
+              "a": "A",
+              "o": "text:contain:ci",
+              "b": "{{var.input.search_tag}}"
+            },
+            {
+              "a": "K",
+              "o": "text:contain:ci",
+              "b": "актив"
+            }
           ]
         ]
       },
@@ -108,7 +132,7 @@
         "language": "javascript",
         "inputFormat": "editor",
         "dependencies": [],
-        "codeEditorJavascript": "const items = Array.isArray(input.items) ? input.items : [];\nconst excludeList = Array.isArray(input.exclude) ? input.exclude : [];\nconst count = Number(input.count) > 0 ? Number(input.count) : 3;\nconst minSeats = Number(input.min_seats) > 0 ? Number(input.min_seats) : 0;\n\nfunction keyOf(item) {\n  if (item && typeof item === 'object') return String(item.row_number ?? item.name ?? JSON.stringify(item));\n  return String(item);\n}\n\nfunction seatsValue(item) {\n  const raw = String((item && item.seats) || '').match(/\\d+/);\n  return raw ? Number(raw[0]) : 0;\n}\n\nconst excludeKeys = new Set(excludeList.map(keyOf));\nlet pool = items.filter((it) => !excludeKeys.has(keyOf(it)));\nif (minSeats > 0) {\n  pool = pool.filter((it) => seatsValue(it) >= minSeats);\n}\n\nfor (let i = pool.length - 1; i > 0; i--) {\n  const j = Math.floor(Math.random() * (i + 1));\n  const tmp = pool[i];\n  pool[i] = pool[j];\n  pool[j] = tmp;\n}\n\nconst picked = pool.slice(0, count);\nreturn { picked, picked_count: picked.length, pool_size_after_exclude: pool.length };",
+        "codeEditorJavascript": "const items = Array.isArray(input.items) ? input.items : [];\nconst excludeList = Array.isArray(input.exclude) ? input.exclude : [];\nconst count = Number(input.count) > 0 ? Number(input.count) : 3;\nconst minSeats = Number(input.min_seats) > 0 ? Number(input.min_seats) : 0;\n\nfunction keyOf(item) {\n  if (item && typeof item === 'object') return String(item.row_number ?? item.name ?? JSON.stringify(item));\n  return String(item);\n}\n\nfunction seatsValue(item) {\n  const raw = String((item && item.seats) || '').match(/\\d+/);\n  return raw ? Number(raw[0]) : 0;\n}\n\n// One car can now match in more than one column (tags / synonyms / model name),\n// so the OR-filter can return the same row several times -- de-dup before picking.\nconst seen = new Set();\nconst unique = items.filter((it) => { const k = keyOf(it); if (seen.has(k)) return false; seen.add(k); return true; });\n\nconst excludeKeys = new Set(excludeList.map(keyOf));\nlet pool = unique.filter((it) => !excludeKeys.has(keyOf(it)));\nif (minSeats > 0) {\n  pool = pool.filter((it) => seatsValue(it) >= minSeats);\n}\n\nfor (let i = pool.length - 1; i > 0; i--) {\n  const j = Math.floor(Math.random() * (i + 1));\n  const tmp = pool[i];\n  pool[i] = pool[j];\n  pool[j] = tmp;\n}\n\nconst picked = pool.slice(0, count);\nreturn { picked, picked_count: picked.length, pool_size_after_exclude: pool.length };",
         "input": [
           {
             "name": "items",

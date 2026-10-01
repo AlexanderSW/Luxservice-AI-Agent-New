@@ -2,26 +2,69 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Luxservice AI Agent structured output",
   "type": "object",
-  "required": ["reply_text", "language"],
+  "required": [
+    "reply_text",
+    "language"
+  ],
   "properties": {
-    "reply_text": { "type": "string", "description": "Final client-facing Telegram message" },
-    "language": { "enum": ["uk", "ru", "en"] },
+    "reply_text": {
+      "type": "string",
+      "description": "Final client-facing Telegram message"
+    },
+    "language": {
+      "enum": [
+        "uk",
+        "ru",
+        "en"
+      ]
+    },
     "buttons": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["text", "callback_data"],
+        "required": [
+          "text",
+          "callback_data"
+        ],
         "properties": {
-          "text": { "type": "string" },
-          "callback_data": { "type": "string" }
+          "text": {
+            "type": "string"
+          },
+          "callback_data": {
+            "type": "string"
+          }
         }
       }
     },
-    "lead_ready": { "type": "boolean" },
-    "handoff_to_manager": { "type": "boolean" },
-    "state_car_name": { "type": "string", "description": "Fill ONLY when the client just named/changed the car in THIS message; otherwise leave empty so the stored value is kept." },
-    "state_rental_date": { "type": "string", "description": "Fill ONLY when the client just gave/changed dates in THIS message (free text); otherwise leave empty." },
-    "state_rental_duration": { "type": "string", "description": "Fill ONLY when the client just gave/changed a duration (e.g. '3 доби') in THIS message; otherwise leave empty." },
-    "state_phone": { "type": "string", "description": "Fill ONLY when the client just gave a phone number in THIS message; otherwise leave empty." }
+    "lead_ready": {
+      "type": "boolean"
+    },
+    "handoff_to_manager": {
+      "type": "boolean"
+    },
+    "booking_confirmed": {
+      "type": "boolean",
+      "description": "true ONLY when confirm_booking returned status=\"booked\" or \"already_booked\" in THIS message. Never true on status=\"not_confirmed\" (the client has not actually agreed yet), and never true just because the client supplied car, dates, name or phone."
+    },
+    "reset_session": {
+      "type": "boolean",
+      "description": "true ONLY if the client explicitly asked to start over / a brand-new request in THIS message. Changing the car (\"я передумав\", \"краще інше авто\") is NOT a reset. When true, all stored dialogue state (car, dates, duration, phone) is cleared instead of merged."
+    },
+    "state_car_name": {
+      "type": "string",
+      "description": "Fill ONLY when the client just named/changed the car in THIS message; otherwise leave empty so the stored value is kept."
+    },
+    "state_rental_date": {
+      "type": "string",
+      "description": "Fill ONLY when the client just gave/changed dates in THIS message (free text); otherwise leave empty."
+    },
+    "state_rental_duration": {
+      "type": "string",
+      "description": "Fill ONLY when the client just gave/changed a duration (e.g. '3 доби') in THIS message; otherwise leave empty."
+    },
+    "state_phone": {
+      "type": "string",
+      "description": "Fill ONLY when the client just gave a phone number in THIS message; otherwise leave empty."
+    }
   }
 }
