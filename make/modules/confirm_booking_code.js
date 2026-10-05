@@ -14,7 +14,17 @@ const leadKey = `${chatId}|${carName}|${period}`;
 // Deterministic guard: the model repeatedly confirmed bookings the client never agreed to,
 // so the go-ahead is verified here against the client's own verbatim words, not trusted
 // to the prompt. Simply naming a car, dates or a phone number is NOT a confirmation.
-const said = clean(input.client_confirmation).toLowerCase().replace(/[!.,;:()\[\]"']/g, " ").replace(/\s+/g, " ").trim();
+// Since 2026-10-05 the main scenario appends a language directive to the client's message when
+// the client picked a language with a button, marked with SERVICE_MARK. The prompt tells the
+// model not to copy it into client_confirmation, but a booking is irreversible, so the marker is
+// cut here instead of trusted to the model: otherwise a bare "так" would arrive as
+// "так [[service]] ..." and SHORT_YES (an EXACT match) would silently reject a real go-ahead.
+const SERVICE_MARK = "[[service]]";
+const rawSaid = clean(input.client_confirmation);
+const markAt = rawSaid.indexOf(SERVICE_MARK);
+const saidSource = markAt >= 0 ? rawSaid.slice(0, markAt) : rawSaid;
+
+const said = saidSource.toLowerCase().replace(/[!.,;:()\[\]"']/g, " ").replace(/\s+/g, " ").trim();
 
 const PHRASES = [
   "підтверджу", "пiдтверджу", "подтвержд",
