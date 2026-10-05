@@ -20,12 +20,22 @@ const telegram = verified
   ? `${username ? `@${username}` : 'без username'} | chat id: ${chatId}`
   : `⚠️ клієнта не вдалося визначити (chat id від агента: ${chatId || '—'})`;
 
+// The header must not claim the client asked for a manager when the bot escalated on its own:
+// the photo/document branch of 7506207 calls this scenario with a reason starting with "Фото"/"Документ"
+// (owner-reported 2026-10-02 — a manager reading "клієнт просить зв'язатися" would expect a call-back
+// request that never happened). Keep those reason prefixes in sync with the main scenario's module 82.
+const reason = clean(input.reason);
+const isFile = /^(фото|документ|файл)/iu.test(reason);
+const header = isFile
+  ? '📎 Клієнт надіслав файл — потрібен перегляд (AI-агент)'
+  : '🙋 Клієнт просить зв’язатися з менеджером (AI-агент)';
+
 const lines = [
-  '🙋 Клієнт просить зв’язатися з менеджером (AI-агент)',
+  header,
   `Клієнт: ${(verified && clean(input.first_name)) || '—'}`,
   `Telegram: ${telegram}`,
   `Телефон: ${clean(input.phone) || '—'}`,
-  `Причина: ${cut(clean(input.reason), 300) || '—'}`,
+  `Причина: ${cut(reason, 300) || '—'}`,
   `Суть: ${cut(clean(input.summary), 800) || '—'}`,
 ];
 
