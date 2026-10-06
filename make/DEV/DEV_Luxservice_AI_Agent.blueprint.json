@@ -30,7 +30,22 @@
       },
       "parameters": {
         "datastore": 194862
-      }
+      },
+      "onerror": [
+        {
+          "id": 100,
+          "module": "builtin:Resume",
+          "version": 1,
+          "mapper": {},
+          "parameters": {},
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 3150
+            }
+          }
+        }
+      ]
     },
     {
       "id": 12,
@@ -118,7 +133,26 @@
               },
               "parameters": {
                 "__IMTCONN__": 11177233
-              }
+              },
+              "onerror": [
+                {
+                  "id": 103,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "mapper": {
+                    "retry": true,
+                    "count": 2,
+                    "interval": 1
+                  },
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 1200,
+                      "y": 300
+                    }
+                  }
+                }
+              ]
             }
           ]
         },
@@ -240,7 +274,26 @@
               },
               "parameters": {
                 "__IMTCONN__": 11177233
-              }
+              },
+              "onerror": [
+                {
+                  "id": 104,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "mapper": {
+                    "retry": true,
+                    "count": 2,
+                    "interval": 1
+                  },
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 1500,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
             }
           ]
         },
@@ -514,7 +567,26 @@
               },
               "parameters": {
                 "__IMTCONN__": 11177233
-              }
+              },
+              "onerror": [
+                {
+                  "id": 105,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "mapper": {
+                    "retry": true,
+                    "count": 2,
+                    "interval": 1
+                  },
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 2100
+                    }
+                  }
+                }
+              ]
             }
           ]
         },
@@ -624,7 +696,26 @@
               },
               "parameters": {
                 "__IMTCONN__": 11177233
-              }
+              },
+              "onerror": [
+                {
+                  "id": 106,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "mapper": {
+                    "retry": true,
+                    "count": 2,
+                    "interval": 1
+                  },
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 2700
+                    }
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1468,7 +1559,22 @@
               },
               "parameters": {
                 "makeConnectionId": 7642218
-              }
+              },
+              "onerror": [
+                {
+                  "id": 101,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "mapper": {},
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 3600
+                    }
+                  }
+                }
+              ]
             },
             {
               "id": 20,
@@ -1535,7 +1641,26 @@
               },
               "parameters": {
                 "__IMTCONN__": 11177233
-              }
+              },
+              "onerror": [
+                {
+                  "id": 102,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "mapper": {
+                    "retry": true,
+                    "count": 2,
+                    "interval": 1
+                  },
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 3300
+                    }
+                  }
+                }
+              ]
             },
             {
               "id": 53,
@@ -1600,7 +1725,7 @@
       "orphans": []
     },
     "scenario": {
-      "dlq": false,
+      "dlq": true,
       "slots": null,
       "dataloss": false,
       "maxErrors": 3,
