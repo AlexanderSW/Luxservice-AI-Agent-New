@@ -1,0 +1,432 @@
+{
+  "name": "[DEV] submit_lead",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
+  "flow": [
+    {
+      "id": 1,
+      "module": "scenario-service:StartSubscenario",
+      "version": 2,
+      "metadata": {
+        "restore": {},
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "interface": [
+          {
+            "name": "chat_id",
+            "type": "text",
+            "required": false,
+            "description": "The client's Telegram chat_id, from the systemPrompt service line. Never invent it."
+          },
+          {
+            "name": "client_name",
+            "type": "text",
+            "required": false,
+            "description": "Client's name, only if they gave it."
+          },
+          {
+            "name": "client_phone",
+            "type": "text",
+            "required": false,
+            "description": "Client's phone number as given. Required for the lead to be recorded -- if missing, the tool returns status=invalid, not an error."
+          },
+          {
+            "name": "car_name",
+            "type": "text",
+            "required": false,
+            "description": "Exact car name the client chose, from a previous search_catalog result. Required -- if missing, status=invalid."
+          },
+          {
+            "name": "car_price",
+            "type": "text",
+            "required": false,
+            "description": "Optional price/quote summary to record, e.g. the quote_text from calculate_rental_quote, or the catalog price."
+          },
+          {
+            "name": "car_deposit",
+            "type": "text",
+            "required": false,
+            "description": "Optional deposit amount to record, from the catalog or calculate_rental_quote."
+          },
+          {
+            "name": "period",
+            "type": "text",
+            "required": false,
+            "description": "The rental_date or rental_duration the client gave, as free text. Required -- if missing, status=invalid."
+          },
+          {
+            "name": "pickup_location",
+            "type": "text",
+            "required": false,
+            "description": "Pickup location, only if the client gave it."
+          },
+          {
+            "name": "last_message",
+            "type": "text",
+            "required": false,
+            "description": "The client's own last message verbatim, for manager context. Never invent details the client did not say."
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": 7641895
+      },
+      "mapper": {
+        "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
+        "sheetId": "Untitled",
+        "limit": 5,
+        "from": "drive",
+        "includesHeaders": true,
+        "tableFirstRow": "A1:Z1",
+        "filter": [
+          [
+            {
+              "a": "B",
+              "o": "text:equal:ci",
+              "b": "{{var.input.chat_id}}|{{var.input.car_name}}|{{var.input.period}}"
+            }
+          ]
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        },
+        "name": "Look up existing lead by lead_key (idempotency)"
+      },
+      "onerror": [
+        {
+          "id": 10,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {},
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicAggregator",
+      "version": 1,
+      "parameters": {
+        "feeder": 2
+      },
+      "mapper": {
+        "lead_status": "{{2.`10`}}",
+        "row_number": "{{2.__ROW_NUMBER__}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 450,
+          "y": 0
+        },
+        "name": "Collect existing match (0 or 1) into one bundle"
+      }
+    },
+    {
+      "id": 4,
+      "module": "code:ExecuteCode",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] submit_lead: validates required fields and decides create vs idempotent-skip.\n// input.existing is the aggregated (0 or 1 item) match from filterRows on the Leads sheet,\n// keyed by lead_key = chat_id|car_name|period.\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst chatId = clean(input.chat_id);\nconst carName = clean(input.car_name);\nconst period = clean(input.period);\nconst clientPhone = clean(input.client_phone);\n\nconst missing = [];\nif (!clientPhone) missing.push(\"client_phone\");\nif (!carName) missing.push(\"car_name\");\nif (!period) missing.push(\"period\");\n\nif (missing.length > 0) {\n  return { status: \"invalid\", missing_fields: missing.join(\",\"), lead_key: \"\", lead_status: \"\", exists: false };\n}\n\nconst leadKey = `${chatId}|${carName}|${period}`;\n// BasicAggregator emits exactly one bundle even when its feeder matched zero rows --\n// on zero matches that bundle's fields are all null, not an empty array (confirmed live,\n// distinct from AGENTS.md 19). row_number is only non-null for a REAL matched row.\nconst existingCandidate = (Array.isArray(input.existing) ? input.existing : [])[0] || null;\nconst existing = existingCandidate && existingCandidate.row_number != null ? existingCandidate : null;\n\nif (existing) {\n  return {\n    status: \"exists\",\n    missing_fields: \"\",\n    lead_key: leadKey,\n    lead_status: clean(existing.lead_status) || \"new\",\n    exists: true\n  };\n}\n\nreturn { status: \"new\", missing_fields: \"\", lead_key: leadKey, lead_status: \"new\", exists: false };\n",
+        "input": [
+          {
+            "name": "existing",
+            "value": "{{3.array}}"
+          },
+          {
+            "name": "chat_id",
+            "value": "{{var.input.chat_id}}"
+          },
+          {
+            "name": "car_name",
+            "value": "{{var.input.car_name}}"
+          },
+          {
+            "name": "period",
+            "value": "{{var.input.period}}"
+          },
+          {
+            "name": "client_phone",
+            "value": "{{var.input.client_phone}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        },
+        "name": "Validate + decide new vs exists vs invalid"
+      }
+    },
+    {
+      "id": 5,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 750,
+          "y": 0
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "google-sheets:addRow",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": 7641895
+              },
+              "filter": {
+                "name": "status is new",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.result.status}}",
+                      "o": "text:equal",
+                      "b": "new"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "mode": "map",
+                "insertUnformatted": false,
+                "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
+                "sheetId": "Untitled",
+                "tableFirstRow": "A1:Z1",
+                "valueInputOption": "RAW",
+                "values": {
+                  "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}",
+                  "1": "{{4.result.lead_key}}",
+                  "2": "{{var.input.chat_id}}",
+                  "3": "{{var.input.client_name}}",
+                  "4": "{{var.input.client_phone}}",
+                  "5": "{{var.input.car_name}}",
+                  "6": "{{var.input.car_price}}",
+                  "7": "{{var.input.car_deposit}}",
+                  "8": "{{var.input.period}}",
+                  "9": "{{var.input.pickup_location}}",
+                  "10": "new",
+                  "11": "{{var.input.last_message}}",
+                  "12": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 900,
+                  "y": -80
+                },
+                "name": "Write new lead row"
+              }
+            },
+            {
+              "id": 9,
+              "mapper": {
+                "text": "🆕 Нова заявка (AI-бот), ще НЕ підтверджена клієнтом\nКлієнт: {{ifempty(var.input.client_name; \"—\")}} | {{ifempty(var.input.client_phone; \"—\")}}\nАвто: {{ifempty(var.input.car_name; \"—\")}}\nПеріод: {{ifempty(var.input.period; \"—\")}}\nЦіна: {{ifempty(var.input.car_price; \"—\")}}\nЗастава: {{ifempty(var.input.car_deposit; \"—\")}}\nПодача: {{ifempty(var.input.pickup_location; \"—\")}}\nchat id: {{ifempty(var.input.chat_id; \"—\")}}\nОстаннє повідомлення: {{ifempty(var.input.last_message; \"—\")}}",
+                "chatId": "-5186027062"
+              },
+              "module": "telegram:SendReplyMessage",
+              "onerror": [
+                {
+                  "id": 11,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 1050,
+                      "y": 80
+                    }
+                  },
+                  "parameters": {}
+                }
+              ],
+              "version": 1,
+              "metadata": {
+                "name": "Notify manager group about the new lead",
+                "designer": {
+                  "x": 1050,
+                  "y": -80
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 11177233
+              }
+            },
+            {
+              "id": 7,
+              "module": "scenario-service:ReturnData",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "tool_output": {
+                  "status": "created",
+                  "lead_status": "new",
+                  "lead_key": "{{4.result.lead_key}}",
+                  "missing_fields": ""
+                }
+              },
+              "metadata": {
+                "expect": [
+                  {
+                    "name": "tool_output",
+                    "type": "dynamicCollection",
+                    "label": ""
+                  }
+                ],
+                "restore": {},
+                "designer": {
+                  "x": 1250,
+                  "y": -80
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "scenario-service:ReturnData",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "status is not new",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.result.status}}",
+                      "o": "text:notequal",
+                      "b": "new"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "tool_output": {
+                  "status": "{{4.result.status}}",
+                  "lead_status": "{{4.result.lead_status}}",
+                  "lead_key": "{{4.result.lead_key}}",
+                  "missing_fields": "{{4.result.missing_fields}}"
+                }
+              },
+              "metadata": {
+                "expect": [
+                  {
+                    "name": "tool_output",
+                    "type": "dynamicCollection",
+                    "label": ""
+                  }
+                ],
+                "restore": {},
+                "designer": {
+                  "x": 900,
+                  "y": 80
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scheduling": {
+    "type": "on-demand"
+  },
+  "interface": {
+    "input": [
+      {
+        "name": "chat_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "client_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "client_phone",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "car_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "car_price",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "car_deposit",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "period",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "pickup_location",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "last_message",
+        "type": "text",
+        "required": false
+      }
+    ],
+    "output": [
+      {
+        "name": "tool_output",
+        "type": "collection"
+      }
+    ]
+  }
+}

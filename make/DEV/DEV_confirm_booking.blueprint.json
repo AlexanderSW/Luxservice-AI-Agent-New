@@ -7,12 +7,35 @@
       "version": 2,
       "metadata": {
         "restore": {},
-        "designer": { "x": 0, "y": 0 },
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
         "interface": [
-          { "name": "chat_id", "type": "text", "required": false, "description": "The client's Telegram chat_id, copied from the systemPrompt service line. Never invent it." },
-          { "name": "car_name", "type": "text", "required": false, "description": "Exact car name, matching what was passed to submit_lead for this lead." },
-          { "name": "period", "type": "text", "required": false, "description": "The rental_date or rental_duration, matching what was passed to submit_lead for this lead." },
-          { "name": "client_confirmation", "type": "text", "required": true, "description": "The client's LAST message copied VERBATIM, exactly as they wrote it. Never paraphrase it, never write a confirmation the client did not write. The tool checks this text itself and refuses to confirm when it contains no real go-ahead." }
+          {
+            "name": "chat_id",
+            "type": "text",
+            "required": false,
+            "description": "The client's Telegram chat_id, copied from the systemPrompt service line. Never invent it."
+          },
+          {
+            "name": "car_name",
+            "type": "text",
+            "required": false,
+            "description": "Exact car name, matching what was passed to submit_lead for this lead."
+          },
+          {
+            "name": "period",
+            "type": "text",
+            "required": false,
+            "description": "The rental_date or rental_duration, matching what was passed to submit_lead for this lead."
+          },
+          {
+            "name": "client_confirmation",
+            "type": "text",
+            "required": true,
+            "description": "The client's LAST message copied VERBATIM, exactly as they wrote it. Never paraphrase it, never write a confirmation the client did not write. The tool checks this text itself and refuses to confirm when it contains no real go-ahead."
+          }
         ]
       }
     },
@@ -22,7 +45,13 @@
         "from": "drive",
         "limit": 5,
         "filter": [
-          [ { "a": "B", "b": "{{var.input.chat_id}}|{{var.input.car_name}}|{{var.input.period}}", "o": "text:equal:ci" } ]
+          [
+            {
+              "a": "B",
+              "b": "{{var.input.chat_id}}|{{var.input.car_name}}|{{var.input.period}}",
+              "o": "text:equal:ci"
+            }
+          ]
         ],
         "sheetId": "Untitled",
         "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
@@ -31,11 +60,31 @@
       },
       "module": "google-sheets:filterRows",
       "onerror": [
-        { "id": 10, "mapper": {}, "module": "builtin:Ignore", "version": 1, "metadata": { "designer": { "x": 300, "y": 300 } }, "parameters": {} }
+        {
+          "id": 10,
+          "mapper": {},
+          "module": "builtin:Resume",
+          "version": 1,
+          "metadata": {
+            "designer": {
+              "x": 300,
+              "y": 300
+            }
+          },
+          "parameters": {}
+        }
       ],
       "version": 2,
-      "metadata": { "name": "Look up the lead by lead_key", "designer": { "x": 300, "y": 0 } },
-      "parameters": { "__IMTCONN__": 7641895 }
+      "metadata": {
+        "name": "Look up the lead by lead_key",
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "parameters": {
+        "__IMTCONN__": 7641895
+      }
     },
     {
       "id": 3,
@@ -47,27 +96,56 @@
       },
       "module": "builtin:BasicAggregator",
       "version": 1,
-      "metadata": { "name": "Collect match (0 or 1) into one bundle", "designer": { "x": 450, "y": 0 } },
-      "parameters": { "feeder": 2 }
+      "metadata": {
+        "name": "Collect match (0 or 1) into one bundle",
+        "designer": {
+          "x": 450,
+          "y": 0
+        }
+      },
+      "parameters": {
+        "feeder": 2
+      }
     },
     {
       "id": 4,
       "mapper": {
         "input": [
-          { "name": "existing", "value": "{{3.array}}" },
-          { "name": "chat_id", "value": "{{var.input.chat_id}}" },
-          { "name": "car_name", "value": "{{var.input.car_name}}" },
-          { "name": "period", "value": "{{var.input.period}}" },
-          { "name": "client_confirmation", "value": "{{var.input.client_confirmation}}" }
+          {
+            "name": "existing",
+            "value": "{{3.array}}"
+          },
+          {
+            "name": "chat_id",
+            "value": "{{var.input.chat_id}}"
+          },
+          {
+            "name": "car_name",
+            "value": "{{var.input.car_name}}"
+          },
+          {
+            "name": "period",
+            "value": "{{var.input.period}}"
+          },
+          {
+            "name": "client_confirmation",
+            "value": "{{var.input.client_confirmation}}"
+          }
         ],
         "language": "javascript",
         "inputFormat": "editor",
         "dependencies": [],
-        "codeEditorJavascript": "// [DEV] confirm_booking: looks up the existing lead by lead_key (chat_id|car_name|period)\n// and decides whether there is something to confirm.\n// AGENTS.md 20: BasicAggregator on zero feeder matches still emits a length-1 array of\n// nulls, not an empty array -- existence is keyed on row_number, which is only non-null\n// for a real matched row.\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst chatId = clean(input.chat_id);\nconst carName = clean(input.car_name);\nconst period = clean(input.period);\n\nconst leadKey = `${chatId}|${carName}|${period}`;\n\n// Deterministic guard: the model repeatedly confirmed bookings the client never agreed to,\n// so the go-ahead is verified here against the client's own verbatim words, not trusted\n// to the prompt. Simply naming a car, dates or a phone number is NOT a confirmation.\nconst said = clean(input.client_confirmation).toLowerCase().replace(/[!.,;:()\\[\\]\"']/g, \" \").replace(/\\s+/g, \" \").trim();\n\nconst PHRASES = [\n  \"підтверджу\", \"пiдтверджу\", \"подтвержд\",\n  \"бронюйте\", \"бронируйте\", \"забронюйте\", \"забронируйте\", \"бронюємо\", \"бронируем\",\n  \"оформлюємо\", \"оформляємо\", \"оформляем\", \"оформляйте\", \"оформлюйте\", \"оформите\", \"оформіть\",\n  \"беру це\", \"беру цю\", \"беру этот\", \"беру эту\", \"беру авто\", \"беру машину\",\n  \"згоден\", \"згодна\", \"согласен\", \"согласна\",\n  \"confirm\", \"book it\"\n];\nconst SHORT_YES = [\n  \"так\", \"да\", \"ок\", \"ok\", \"okay\", \"yes\", \"добре\", \"хорошо\", \"давайте\", \"давай\",\n  \"так добре\", \"да хорошо\", \"так давайте\", \"да давайте\", \"beru\", \"беру\"\n];\n\nconst confirmed = said.length > 0 && (PHRASES.some((p) => said.includes(p)) || SHORT_YES.includes(said));\n\nif (!confirmed) {\n  return { status: \"not_confirmed\", row_number: null, lead_key: leadKey, client_name: \"\", client_phone: \"\" };\n}\n\nconst existingCandidate = (Array.isArray(input.existing) ? input.existing : [])[0] || null;\nconst existing = existingCandidate && existingCandidate.row_number != null ? existingCandidate : null;\n\nif (!existing) {\n  return { status: \"no_lead\", row_number: null, lead_key: leadKey, client_name: \"\", client_phone: \"\" };\n}\n\nconst who = { client_name: clean(existing.client_name), client_phone: clean(existing.client_phone) };\n\nif (clean(existing.lead_status) === \"booked\") {\n  return Object.assign({ status: \"already_booked\", row_number: existing.row_number, lead_key: leadKey }, who);\n}\n\nreturn Object.assign({ status: \"found\", row_number: existing.row_number, lead_key: leadKey }, who);\n"
+        "codeEditorJavascript": "// [DEV] confirm_booking: looks up the existing lead by lead_key (chat_id|car_name|period)\n// and decides whether there is something to confirm.\n// AGENTS.md 20: BasicAggregator on zero feeder matches still emits a length-1 array of\n// nulls, not an empty array -- existence is keyed on row_number, which is only non-null\n// for a real matched row.\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst chatId = clean(input.chat_id);\nconst carName = clean(input.car_name);\nconst period = clean(input.period);\n\nconst leadKey = `${chatId}|${carName}|${period}`;\n\n// Deterministic guard: the model repeatedly confirmed bookings the client never agreed to,\n// so the go-ahead is verified here against the client's own verbatim words, not trusted\n// to the prompt. Simply naming a car, dates or a phone number is NOT a confirmation.\n// Since 2026-10-05 the main scenario appends a language directive to the client's message when\n// the client picked a language with a button, marked with SERVICE_MARK. The prompt tells the\n// model not to copy it into client_confirmation, but a booking is irreversible, so the marker is\n// cut here instead of trusted to the model: otherwise a bare \"так\" would arrive as\n// \"так [[service]] ...\" and SHORT_YES (an EXACT match) would silently reject a real go-ahead.\nconst SERVICE_MARK = \"[[service]]\";\nconst rawSaid = clean(input.client_confirmation);\nconst markAt = rawSaid.indexOf(SERVICE_MARK);\nconst saidSource = markAt >= 0 ? rawSaid.slice(0, markAt) : rawSaid;\n\nconst said = saidSource.toLowerCase().replace(/[!.,;:()\\[\\]\"']/g, \" \").replace(/\\s+/g, \" \").trim();\n\nconst PHRASES = [\n  \"підтверджу\", \"пiдтверджу\", \"подтвержд\",\n  \"бронюйте\", \"бронируйте\", \"забронюйте\", \"забронируйте\", \"бронюємо\", \"бронируем\",\n  \"оформлюємо\", \"оформляємо\", \"оформляем\", \"оформляйте\", \"оформлюйте\", \"оформите\", \"оформіть\",\n  \"беру це\", \"беру цю\", \"беру этот\", \"беру эту\", \"беру авто\", \"беру машину\",\n  \"згоден\", \"згодна\", \"согласен\", \"согласна\",\n  \"confirm\", \"book it\"\n];\nconst SHORT_YES = [\n  \"так\", \"да\", \"ок\", \"ok\", \"okay\", \"yes\", \"добре\", \"хорошо\", \"давайте\", \"давай\",\n  \"так добре\", \"да хорошо\", \"так давайте\", \"да давайте\", \"beru\", \"беру\"\n];\n\nconst confirmed = said.length > 0 && (PHRASES.some((p) => said.includes(p)) || SHORT_YES.includes(said));\n\nif (!confirmed) {\n  return { status: \"not_confirmed\", row_number: null, lead_key: leadKey, client_name: \"\", client_phone: \"\" };\n}\n\nconst existingCandidate = (Array.isArray(input.existing) ? input.existing : [])[0] || null;\nconst existing = existingCandidate && existingCandidate.row_number != null ? existingCandidate : null;\n\nif (!existing) {\n  return { status: \"no_lead\", row_number: null, lead_key: leadKey, client_name: \"\", client_phone: \"\" };\n}\n\nconst who = { client_name: clean(existing.client_name), client_phone: clean(existing.client_phone) };\n\nif (clean(existing.lead_status) === \"booked\") {\n  return Object.assign({ status: \"already_booked\", row_number: existing.row_number, lead_key: leadKey }, who);\n}\n\nreturn Object.assign({ status: \"found\", row_number: existing.row_number, lead_key: leadKey }, who);\n"
       },
       "module": "code:ExecuteCode",
       "version": 1,
-      "metadata": { "name": "Verify the client's go-ahead, then found vs no_lead vs already_booked", "designer": { "x": 600, "y": 0 } },
+      "metadata": {
+        "name": "Verify the client's go-ahead, then found vs no_lead vs already_booked",
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      },
       "parameters": {}
     },
     {
@@ -79,10 +157,24 @@
           "flow": [
             {
               "id": 6,
-              "filter": { "name": "status is found", "conditions": [ [ { "a": "{{4.result.status}}", "b": "found", "o": "text:equal" } ] ] },
+              "filter": {
+                "name": "status is found",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.result.status}}",
+                      "b": "found",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
               "mapper": {
                 "mode": "map",
-                "values": { "10": "booked", "12": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}" },
+                "values": {
+                  "10": "booked",
+                  "12": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
+                },
                 "sheetId": "Untitled",
                 "rowNumber": "{{4.result.row_number}}",
                 "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
@@ -91,29 +183,90 @@
               },
               "module": "google-sheets:updateRow",
               "version": 2,
-              "metadata": { "name": "Mark lead as booked", "designer": { "x": 900, "y": -80 } },
-              "parameters": { "__IMTCONN__": 7641895 }
+              "metadata": {
+                "name": "Mark lead as booked",
+                "designer": {
+                  "x": 900,
+                  "y": -80
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 7641895
+              },
+              "onerror": [
+                {
+                  "id": 12,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "mapper": {},
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 80
+                    }
+                  }
+                }
+              ]
             },
             {
               "id": 9,
               "mapper": {
-                "text": "✅ Клієнт ПІДТВЕРДИВ бронювання (AI-бот)\nКлієнт: {{ifempty(4.result.client_name; \"—\")}} | {{ifempty(4.result.client_phone; \"—\")}}\nАвто: {{ifempty(var.input.car_name; \"—\")}}\nПеріод: {{ifempty(var.input.period; \"—\")}}\nchat id: {{ifempty(var.input.chat_id; \"—\")}}",
+                "text": "✅ Клієнт ПІДТВЕРДИВ бронювання (AI-бот)\nКлієнт: {{ifempty(4.result.client_name; \"—\")}} | {{ifempty(4.result.client_phone; \"—\")}}\nАвто: {{ifempty(var.input.car_name; \"—\")}}\nПеріод: {{ifempty(var.input.period; \"—\")}}\nРядок у таблиці: {{ifempty(4.result.row_number; \"—\")}} — {{if(6.updatedCells; \"статус оновлено на booked\"; \"⚠️ СТАТУС НЕ ОНОВЛЕНО (збій Google Sheets) — позначте бронювання вручну\")}}\nchat id: {{ifempty(var.input.chat_id; \"—\")}}",
                 "chatId": "-5186027062"
               },
               "module": "telegram:SendReplyMessage",
               "onerror": [
-                { "id": 11, "mapper": {}, "module": "builtin:Resume", "version": 1, "metadata": { "designer": { "x": 1050, "y": 80 } }, "parameters": {} }
+                {
+                  "id": 11,
+                  "mapper": {},
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "metadata": {
+                    "designer": {
+                      "x": 1050,
+                      "y": 80
+                    }
+                  },
+                  "parameters": {}
+                }
               ],
               "version": 1,
-              "metadata": { "name": "Notify manager group about the confirmed booking", "designer": { "x": 1050, "y": -80 } },
-              "parameters": { "__IMTCONN__": 11177233 }
+              "metadata": {
+                "name": "Notify manager group about the confirmed booking",
+                "designer": {
+                  "x": 1050,
+                  "y": -80
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 11177233
+              }
             },
             {
               "id": 7,
-              "mapper": { "tool_output": { "status": "booked", "lead_key": "{{4.result.lead_key}}" } },
+              "mapper": {
+                "tool_output": {
+                  "status": "booked",
+                  "lead_key": "{{4.result.lead_key}}"
+                }
+              },
               "module": "scenario-service:ReturnData",
               "version": 2,
-              "metadata": { "expect": [ { "name": "tool_output", "type": "dynamicCollection", "label": "" } ], "restore": {}, "designer": { "x": 1250, "y": -80 } },
+              "metadata": {
+                "expect": [
+                  {
+                    "name": "tool_output",
+                    "type": "dynamicCollection",
+                    "label": ""
+                  }
+                ],
+                "restore": {},
+                "designer": {
+                  "x": 1250,
+                  "y": -80
+                }
+              },
               "parameters": {}
             }
           ]
@@ -122,25 +275,61 @@
           "flow": [
             {
               "id": 8,
-              "filter": { "name": "status is not found", "conditions": [ [ { "a": "{{4.result.status}}", "b": "found", "o": "text:notequal" } ] ] },
-              "mapper": { "tool_output": { "status": "{{4.result.status}}", "lead_key": "{{4.result.lead_key}}" } },
+              "filter": {
+                "name": "status is not found",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.result.status}}",
+                      "b": "found",
+                      "o": "text:notequal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "tool_output": {
+                  "status": "{{4.result.status}}",
+                  "lead_key": "{{4.result.lead_key}}"
+                }
+              },
               "module": "scenario-service:ReturnData",
               "version": 2,
-              "metadata": { "expect": [ { "name": "tool_output", "type": "dynamicCollection", "label": "" } ], "restore": {}, "designer": { "x": 900, "y": 80 } },
+              "metadata": {
+                "expect": [
+                  {
+                    "name": "tool_output",
+                    "type": "dynamicCollection",
+                    "label": ""
+                  }
+                ],
+                "restore": {},
+                "designer": {
+                  "x": 900,
+                  "y": 80
+                }
+              },
               "parameters": {}
             }
           ]
         }
       ],
       "version": 1,
-      "metadata": { "designer": { "x": 750, "y": 0 } },
+      "metadata": {
+        "designer": {
+          "x": 750,
+          "y": 0
+        }
+      },
       "parameters": {}
     }
   ],
   "metadata": {
     "instant": false,
     "version": 1,
-    "designer": { "orphans": [] },
+    "designer": {
+      "orphans": []
+    },
     "scenario": {
       "dlq": false,
       "slots": null,
@@ -154,14 +343,37 @@
       "autoCommitTriggerLast": true
     }
   },
-  "scheduling": { "type": "on-demand" },
+  "scheduling": {
+    "type": "on-demand"
+  },
   "interface": {
     "input": [
-      { "name": "chat_id", "type": "text", "required": false },
-      { "name": "car_name", "type": "text", "required": false },
-      { "name": "period", "type": "text", "required": false },
-      { "name": "client_confirmation", "type": "text", "required": true }
+      {
+        "name": "chat_id",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "car_name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "period",
+        "type": "text",
+        "required": false
+      },
+      {
+        "name": "client_confirmation",
+        "type": "text",
+        "required": true
+      }
     ],
-    "output": [ { "name": "tool_output", "type": "collection" } ]
+    "output": [
+      {
+        "name": "tool_output",
+        "type": "collection"
+      }
+    ]
   }
 }

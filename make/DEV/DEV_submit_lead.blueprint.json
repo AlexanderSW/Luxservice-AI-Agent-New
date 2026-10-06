@@ -1,24 +1,4 @@
 {
-  "name": "[DEV] submit_lead",
-  "metadata": {
-    "instant": false,
-    "version": 1,
-    "designer": {
-      "orphans": []
-    },
-    "scenario": {
-      "dlq": false,
-      "slots": null,
-      "dataloss": false,
-      "maxErrors": 3,
-      "autoCommit": true,
-      "roundtrips": 1,
-      "sequential": false,
-      "confidential": false,
-      "freshVariables": false,
-      "autoCommitTriggerLast": true
-    }
-  },
   "flow": [
     {
       "id": 1,
@@ -35,7 +15,7 @@
             "name": "chat_id",
             "type": "text",
             "required": false,
-            "description": "The client's Telegram chat_id, from the systemPrompt service line. Never invent it."
+            "description": "The client's Telegram chat_id, copied from the systemPrompt service line. Never invent it."
           },
           {
             "name": "client_name",
@@ -90,80 +70,73 @@
     },
     {
       "id": 2,
-      "module": "google-sheets:filterRows",
-      "version": 2,
-      "parameters": {
-        "__IMTCONN__": 7641895
-      },
       "mapper": {
-        "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
-        "sheetId": "Untitled",
-        "limit": 5,
         "from": "drive",
-        "includesHeaders": true,
-        "tableFirstRow": "A1:Z1",
+        "limit": 5,
         "filter": [
           [
             {
               "a": "B",
-              "o": "text:equal:ci",
-              "b": "{{var.input.chat_id}}|{{var.input.car_name}}|{{var.input.period}}"
+              "b": "{{var.input.chat_id}}|{{var.input.car_name}}|{{var.input.period}}",
+              "o": "text:equal:ci"
             }
           ]
-        ]
+        ],
+        "sheetId": "Untitled",
+        "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
+        "tableFirstRow": "A1:Z1",
+        "includesHeaders": true
       },
-      "metadata": {
-        "designer": {
-          "x": 300,
-          "y": 0
-        },
-        "name": "Look up existing lead by lead_key (idempotency)"
-      },
+      "module": "google-sheets:filterRows",
       "onerror": [
         {
           "id": 10,
-          "module": "builtin:Ignore",
-          "version": 1,
-          "parameters": {},
           "mapper": {},
+          "module": "builtin:Resume",
+          "version": 1,
           "metadata": {
             "designer": {
               "x": 300,
               "y": 300
             }
-          }
+          },
+          "parameters": {}
         }
-      ]
+      ],
+      "version": 2,
+      "metadata": {
+        "name": "Look up existing lead by lead_key (idempotency)",
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      },
+      "parameters": {
+        "__IMTCONN__": 7641895
+      }
     },
     {
       "id": 3,
+      "mapper": {
+        "row_number": "{{2.__ROW_NUMBER__}}",
+        "lead_status": "{{2.`10`}}"
+      },
       "module": "builtin:BasicAggregator",
       "version": 1,
-      "parameters": {
-        "feeder": 2
-      },
-      "mapper": {
-        "lead_status": "{{2.`10`}}",
-        "row_number": "{{2.__ROW_NUMBER__}}"
-      },
       "metadata": {
+        "name": "Collect existing match (0 or 1) into one bundle",
         "designer": {
           "x": 450,
           "y": 0
-        },
-        "name": "Collect existing match (0 or 1) into one bundle"
+        }
+      },
+      "parameters": {
+        "feeder": 2
       }
     },
     {
       "id": 4,
-      "module": "code:ExecuteCode",
-      "version": 1,
-      "parameters": {},
       "mapper": {
-        "language": "javascript",
-        "inputFormat": "editor",
-        "dependencies": [],
-        "codeEditorJavascript": "// [DEV] submit_lead: validates required fields and decides create vs idempotent-skip.\n// input.existing is the aggregated (0 or 1 item) match from filterRows on the Leads sheet,\n// keyed by lead_key = chat_id|car_name|period.\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst chatId = clean(input.chat_id);\nconst carName = clean(input.car_name);\nconst period = clean(input.period);\nconst clientPhone = clean(input.client_phone);\n\nconst missing = [];\nif (!clientPhone) missing.push(\"client_phone\");\nif (!carName) missing.push(\"car_name\");\nif (!period) missing.push(\"period\");\n\nif (missing.length > 0) {\n  return { status: \"invalid\", missing_fields: missing.join(\",\"), lead_key: \"\", lead_status: \"\", exists: false };\n}\n\nconst leadKey = `${chatId}|${carName}|${period}`;\n// BasicAggregator emits exactly one bundle even when its feeder matched zero rows --\n// on zero matches that bundle's fields are all null, not an empty array (confirmed live,\n// distinct from AGENTS.md 19). row_number is only non-null for a REAL matched row.\nconst existingCandidate = (Array.isArray(input.existing) ? input.existing : [])[0] || null;\nconst existing = existingCandidate && existingCandidate.row_number != null ? existingCandidate : null;\n\nif (existing) {\n  return {\n    status: \"exists\",\n    missing_fields: \"\",\n    lead_key: leadKey,\n    lead_status: clean(existing.lead_status) || \"new\",\n    exists: true\n  };\n}\n\nreturn { status: \"new\", missing_fields: \"\", lead_key: leadKey, lead_status: \"new\", exists: false };\n",
         "input": [
           {
             "name": "existing",
@@ -185,57 +158,46 @@
             "name": "client_phone",
             "value": "{{var.input.client_phone}}"
           }
-        ]
+        ],
+        "language": "javascript",
+        "inputFormat": "editor",
+        "dependencies": [],
+        "codeEditorJavascript": "// [DEV] submit_lead: validates required fields and decides create vs idempotent-skip.\n// input.existing is the aggregated (0 or 1 item) match from filterRows on the Leads sheet,\n// keyed by lead_key = chat_id|car_name|period.\nconst clean = (value) => String(value ?? \"\").trim();\n\nconst chatId = clean(input.chat_id);\nconst carName = clean(input.car_name);\nconst period = clean(input.period);\nconst clientPhone = clean(input.client_phone);\n\nconst missing = [];\nif (!clientPhone) missing.push(\"client_phone\");\nif (!carName) missing.push(\"car_name\");\nif (!period) missing.push(\"period\");\n\nif (missing.length > 0) {\n  return { status: \"invalid\", missing_fields: missing.join(\",\"), lead_key: \"\", lead_status: \"\", exists: false };\n}\n\nconst leadKey = `${chatId}|${carName}|${period}`;\n// BasicAggregator emits exactly one bundle even when its feeder matched zero rows --\n// on zero matches that bundle's fields are all null, not an empty array (confirmed live,\n// distinct from AGENTS.md 19). row_number is only non-null for a REAL matched row.\nconst existingCandidate = (Array.isArray(input.existing) ? input.existing : [])[0] || null;\nconst existing = existingCandidate && existingCandidate.row_number != null ? existingCandidate : null;\n\nif (existing) {\n  return {\n    status: \"exists\",\n    missing_fields: \"\",\n    lead_key: leadKey,\n    lead_status: clean(existing.lead_status) || \"new\",\n    exists: true\n  };\n}\n\nreturn { status: \"new\", missing_fields: \"\", lead_key: leadKey, lead_status: \"new\", exists: false };\n"
       },
+      "module": "code:ExecuteCode",
+      "version": 1,
       "metadata": {
+        "name": "Validate + decide new vs exists vs invalid",
         "designer": {
           "x": 600,
           "y": 0
-        },
-        "name": "Validate + decide new vs exists vs invalid"
-      }
+        }
+      },
+      "parameters": {}
     },
     {
       "id": 5,
-      "module": "builtin:BasicRouter",
-      "version": 1,
-      "parameters": {},
       "mapper": {},
-      "metadata": {
-        "designer": {
-          "x": 750,
-          "y": 0
-        }
-      },
+      "module": "builtin:BasicRouter",
       "routes": [
         {
           "flow": [
             {
               "id": 6,
-              "module": "google-sheets:addRow",
-              "version": 2,
-              "parameters": {
-                "__IMTCONN__": 7641895
-              },
               "filter": {
                 "name": "status is new",
                 "conditions": [
                   [
                     {
                       "a": "{{4.result.status}}",
-                      "o": "text:equal",
-                      "b": "new"
+                      "b": "new",
+                      "o": "text:equal"
                     }
                   ]
                 ]
               },
               "mapper": {
                 "mode": "map",
-                "insertUnformatted": false,
-                "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
-                "sheetId": "Untitled",
-                "tableFirstRow": "A1:Z1",
-                "valueInputOption": "RAW",
                 "values": {
                   "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}",
                   "1": "{{4.result.lead_key}}",
@@ -250,20 +212,45 @@
                   "10": "new",
                   "11": "{{var.input.last_message}}",
                   "12": "{{formatDate(now; \"YYYY-MM-DD HH:mm\")}}"
-                }
+                },
+                "sheetId": "Untitled",
+                "spreadsheetId": "1WJckJbJfKYwxlN4EnfZ3jKNCqqmfoIqvOeaeGw_FuDk",
+                "tableFirstRow": "A1:Z1",
+                "valueInputOption": "RAW",
+                "insertUnformatted": false
               },
+              "module": "google-sheets:addRow",
+              "version": 2,
               "metadata": {
+                "name": "Write new lead row",
                 "designer": {
                   "x": 900,
                   "y": -80
-                },
-                "name": "Write new lead row"
-              }
+                }
+              },
+              "parameters": {
+                "__IMTCONN__": 7641895
+              },
+              "onerror": [
+                {
+                  "id": 12,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "mapper": {},
+                  "parameters": {},
+                  "metadata": {
+                    "designer": {
+                      "x": 900,
+                      "y": 80
+                    }
+                  }
+                }
+              ]
             },
             {
               "id": 9,
               "mapper": {
-                "text": "🆕 Нова заявка (AI-бот), ще НЕ підтверджена клієнтом\nКлієнт: {{ifempty(var.input.client_name; \"—\")}} | {{ifempty(var.input.client_phone; \"—\")}}\nАвто: {{ifempty(var.input.car_name; \"—\")}}\nПеріод: {{ifempty(var.input.period; \"—\")}}\nЦіна: {{ifempty(var.input.car_price; \"—\")}}\nЗастава: {{ifempty(var.input.car_deposit; \"—\")}}\nПодача: {{ifempty(var.input.pickup_location; \"—\")}}\nchat id: {{ifempty(var.input.chat_id; \"—\")}}\nОстаннє повідомлення: {{ifempty(var.input.last_message; \"—\")}}",
+                "text": "🆕 Нова заявка (AI-бот), ще НЕ підтверджена клієнтом\nКлієнт: {{ifempty(var.input.client_name; \"—\")}} | {{ifempty(var.input.client_phone; \"—\")}}\nАвто: {{ifempty(var.input.car_name; \"—\")}}\nПеріод: {{ifempty(var.input.period; \"—\")}}\nЦіна: {{ifempty(var.input.car_price; \"—\")}}\nЗастава: {{ifempty(var.input.car_deposit; \"—\")}}\nПодача: {{ifempty(var.input.pickup_location; \"—\")}}\nРядок у таблиці: {{ifempty(6.rowNumber; \"⚠️ НЕ ЗАПИСАНО (збій Google Sheets) — занесіть заявку вручну\")}}\nchat id: {{ifempty(var.input.chat_id; \"—\")}}\nОстаннє повідомлення: {{ifempty(var.input.last_message; \"—\")}}",
                 "chatId": "-5186027062"
               },
               "module": "telegram:SendReplyMessage",
@@ -296,17 +283,16 @@
             },
             {
               "id": 7,
-              "module": "scenario-service:ReturnData",
-              "version": 2,
-              "parameters": {},
               "mapper": {
                 "tool_output": {
                   "status": "created",
-                  "lead_status": "new",
                   "lead_key": "{{4.result.lead_key}}",
+                  "lead_status": "new",
                   "missing_fields": ""
                 }
               },
+              "module": "scenario-service:ReturnData",
+              "version": 2,
               "metadata": {
                 "expect": [
                   {
@@ -320,7 +306,8 @@
                   "x": 1250,
                   "y": -80
                 }
-              }
+              },
+              "parameters": {}
             }
           ]
         },
@@ -328,17 +315,14 @@
           "flow": [
             {
               "id": 8,
-              "module": "scenario-service:ReturnData",
-              "version": 2,
-              "parameters": {},
               "filter": {
                 "name": "status is not new",
                 "conditions": [
                   [
                     {
                       "a": "{{4.result.status}}",
-                      "o": "text:notequal",
-                      "b": "new"
+                      "b": "new",
+                      "o": "text:notequal"
                     }
                   ]
                 ]
@@ -346,11 +330,13 @@
               "mapper": {
                 "tool_output": {
                   "status": "{{4.result.status}}",
-                  "lead_status": "{{4.result.lead_status}}",
                   "lead_key": "{{4.result.lead_key}}",
+                  "lead_status": "{{4.result.lead_status}}",
                   "missing_fields": "{{4.result.missing_fields}}"
                 }
               },
+              "module": "scenario-service:ReturnData",
+              "version": 2,
               "metadata": {
                 "expect": [
                   {
@@ -364,13 +350,42 @@
                   "x": 900,
                   "y": 80
                 }
-              }
+              },
+              "parameters": {}
             }
           ]
         }
-      ]
+      ],
+      "version": 1,
+      "metadata": {
+        "designer": {
+          "x": 750,
+          "y": 0
+        }
+      },
+      "parameters": {}
     }
   ],
+  "name": "[DEV] submit_lead",
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "designer": {
+      "orphans": []
+    },
+    "scenario": {
+      "dlq": false,
+      "slots": null,
+      "dataloss": false,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "roundtrips": 1,
+      "sequential": false,
+      "confidential": false,
+      "freshVariables": false,
+      "autoCommitTriggerLast": true
+    }
+  },
   "scheduling": {
     "type": "on-demand"
   },
