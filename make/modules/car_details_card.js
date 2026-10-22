@@ -9,11 +9,11 @@
 // No IML tokens (double curly braces) anywhere in this file, comments included (AGENTS.md p.24).
 
 const LABELS = {
-  uk: { seats: 'місць', price: 'Ціна від', deposit: 'Застава', photo: 'Фото', page: 'Сторінка авто', longTerm: '(при оренді від 30 діб)',
+  uk: { seats: 'місць', price: 'Ціна від', deposit: 'Застава', photo: 'Фото', page: 'Сторінка авто', longTerm: '(при оренді від 30 діб)', driverOnly: '(лише з водієм, від 3 год)',
         ask: 'На які дати потрібне авто?', miss: 'Не вдалося відкрити картку цього авто. Напишіть назву — підберу варіанти.' },
-  ru: { seats: 'мест', price: 'Цена от', deposit: 'Залог', photo: 'Фото', page: 'Страница авто', longTerm: '(при аренде от 30 суток)',
+  ru: { seats: 'мест', price: 'Цена от', deposit: 'Залог', photo: 'Фото', page: 'Страница авто', longTerm: '(при аренде от 30 суток)', driverOnly: '(только с водителем, от 3 ч)',
         ask: 'На какие даты нужно авто?', miss: 'Не удалось открыть карточку этого авто. Напишите название — подберу варианты.' },
-  en: { seats: 'seats', price: 'From', deposit: 'Deposit', photo: 'Photo', page: 'Car page', longTerm: '(for rentals of 30+ days)',
+  en: { seats: 'seats', price: 'From', deposit: 'Deposit', photo: 'Photo', page: 'Car page', longTerm: '(for rentals of 30+ days)', driverOnly: '(chauffeur only, from 3 h)',
         ask: 'What dates do you need the car for?', miss: 'Could not open this car. Send the model name and I will look it up.' },
 };
 
@@ -99,9 +99,15 @@ if (spec.length) lines.push(spec.join(' · '));
 // Column F ("Ціна від") is the cheapest tier, which on this sheet is the 30+ day rate. Saying only
 // "from X" and then quoting a much higher short-term rate reads as a bait price (owner, 2026-10-01),
 // so the qualifier is added - but ONLY on rows where F really equals the 30+ rate.
+// Chauffeur-only rows are priced per kilometre and have no daily tariff at all, so the client
+// has to see that condition here as well as in the list - this is the screen they decide on.
 if (text(car.price)) {
-  const longTerm = numeric(car.rate_30_plus) !== null && numeric(car.price) === numeric(car.rate_30_plus);
-  lines.push(L.price + ' ' + text(car.price) + (longTerm ? ' ' + L.longTerm : ''));
+  const perKm = text(car.price).toLowerCase().indexOf('/км') >= 0;
+  const longTerm = !perKm && numeric(car.rate_30_plus) !== null && numeric(car.price) === numeric(car.rate_30_plus);
+  let priceLine = L.price + ' ' + text(car.price);
+  if (longTerm) priceLine += ' ' + L.longTerm;
+  if (perKm) priceLine += ' ' + L.driverOnly;
+  lines.push(priceLine);
 }
 if (text(car.deposit)) lines.push(L.deposit + ' ' + withCurrency(car.deposit));
 lines.push('');

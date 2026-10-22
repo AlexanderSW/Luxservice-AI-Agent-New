@@ -50,5 +50,26 @@ for (let i = pool.length - 1; i > 0; i--) {
   pool[j] = tmp;
 }
 
-const picked = pool.slice(0, count);
+// The catalog holds two products. Chauffeur-only vehicles are priced per kilometre, have no
+// deposit and no daily tariff, and they match the same tags as self-drive cars - so a client
+// asking for an SUV can be shown one. The note rides inside price because prompt rule 8
+// already copies price verbatim; a rule asking the model to add a note would be dropped.
+const DRIVER_NOTE = {
+  uk: ' (лише з водієм, від 3 год)',
+  ru: ' (только с водителем, от 3 ч)',
+  en: ' (chauffeur only, from 3 h)',
+};
+const noteLang = String(input.language || '').toLowerCase();
+const note = DRIVER_NOTE[noteLang] || DRIVER_NOTE.uk;
+const PER_KM = '/км';
+
+const picked = pool.slice(0, count).map(function (car) {
+  const price = String((car && car.price) || '');
+  if (price.toLowerCase().indexOf(PER_KM) < 0) return car;
+  const out = Object.assign({}, car);
+  out.price = price + note;
+  out.driver_only = true;
+  return out;
+});
+
 return { picked, picked_count: picked.length, pool_size_after_exclude: pool.length };
