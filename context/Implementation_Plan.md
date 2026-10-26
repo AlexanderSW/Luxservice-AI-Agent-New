@@ -110,7 +110,7 @@
 ### Реалізовано (2026-09-22)
 
 - [x] `search_catalog` (`google-sheets:filterRows`, тег з колонки O, статус з колонки K = "актив") — inline tool на сценарії 7506207. Живий тест `search_tag="minivan"` → 16 коректних авто.
-- [x] `pick_random_cars` (`code:ExecuteCode`, Fisher–Yates, `items`/`count`/`exclude`) — inline tool. Живий тест → 3 випадкові унікальні авто. **Нюанс:** `picked[]` містить JSON-рядки, не об'єкти (Code-модуль серіалізує масив без явної схеми) — LLM зазвичай парсить нормально, вдосконалити пізніше за потреби.
+- [x] `pick_random_cars` (`code:ExecuteCode`, Fisher–Yates, `items`/`count`/`exclude`) — inline tool. **Увага, 2026-10-22:** цей шафл був no-op від дня написання — `Math.random()` у `code:ExecuteCode` сіюється однаково на кожному виконанні (AGENTS.md п.33). Цей пункт залишено як запис того, що було зроблено тоді; робочий випадковий вибір з’явився лише 22 жовтня (mulberry32 від `Date.now()`, `make/modules/search_catalog_pick.js`). Живий тест → 3 випадкові унікальні авто. **Нюанс:** `picked[]` містить JSON-рядки, не об'єкти (Code-модуль серіалізує масив без явної схеми) — LLM зазвичай парсить нормально, вдосконалити пізніше за потреби.
 - [x] Системний промпт (`prompts/agent/system.md`) оновлено з реальною інструкцією виклику `search_catalog` → `pick_random_cars`, синхронізовано з live.
 
 ### Знайдений і виправлений live-баг: hallucinated unavailability (2026-09-22)
